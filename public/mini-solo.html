@@ -110,7 +110,6 @@
         if (el) el.innerText = `KILLS ${serverKills} / ${killsRequired}`;
     }
 
-    // Global map loader
     window.walls = [];
     window.bushes = [];
     window._mapApplyHook = null;
@@ -129,7 +128,7 @@
             const res = await fetch(`${API_BASE}/mini/room/${roomCode}`);
             if (!res.ok) { console.log("Room load failed"); return; }
             currentRoomData = (await res.json()).room;
-            killsRequired = Number(currentRoomData.timeLimit || 1) * 10;
+            killsRequired = 10; // ✅ Fixed at 10 kills — no matter the time
             window.loadMapLayout(currentRoomData.mapId || 1);
             const me = (currentRoomData.players || []).find(p => String(p.username) === String(username) && !p.isBot);
             if (me) { serverKills = me.kills || 0; }
@@ -205,21 +204,13 @@
 
         const sound = new C.SoundManager();
         sound.unlockOnFirstTouch();
+        if (sound.preloadAll) sound.preloadAll();
 
         const weapons = C.WEAPONS;
         const BOT_WEAPON_STATS = C.BOT_WEAPON_STATS;
 
         let walls = window.walls || [];
         let bushes = window.bushes || [];
-        function loadMapLayout(id) {
-            const map = (window.MINI_MAPS && window.MINI_MAPS[id]) || (window.MINI_MAPS && window.MINI_MAPS[1]);
-            if (!map) { console.warn('MINI_MAPS not loaded'); return; }
-            window.walls = JSON.parse(JSON.stringify(map.walls));
-            window.bushes = JSON.parse(JSON.stringify(map.bushes));
-            walls = window.walls;
-            bushes = window.bushes;
-            console.log(`Map loaded: ${map.name} (${walls.length} walls, ${bushes.length} bushes)`);
-        }
         window._mapApplyHook = function() {
             walls = window.walls;
             bushes = window.bushes;
@@ -249,14 +240,21 @@
             dropBomb: () => { if (!gameOver) bombs.push({ x: player.x, y: player.y, timer: 90, radius: 250 }); }
         };
 
-        // SVG weapon icons (same as before)
+        // ──────────────────────────────────────────────────────────
+        // ✅ DELTA TIME SETUP
+        // ──────────────────────────────────────────────────────────
+        const TARGET_FPS = 60;
+        const MAX_DT = 0.1;              // max 100ms between frames (avoid teleport after lag spike)
+        let lastFrameTime = performance.now();
+
+        // ── SVG WEAPON ICONS ──
         const svgs = {
             smg: `<svg viewBox="0 0 280 140" xmlns="http://www.w3.org/2000/svg"><rect x="40" y="58" width="150" height="20" rx="6" fill="#2e3440" stroke="#5e81ac" stroke-width="1.8" /><rect x="185" y="64" width="65" height="8" rx="4" fill="#3b4252" stroke="#5e81ac" stroke-width="1.8" /><line x1="195" y1="66" x2="195" y2="70" stroke="#5e81ac" stroke-width="2" stroke-linecap="round" /><line x1="208" y1="66" x2="208" y2="70" stroke="#5e81ac" stroke-width="2" stroke-linecap="round" /><line x1="221" y1="66" x2="221" y2="70" stroke="#5e81ac" stroke-width="2" stroke-linecap="round" /><line x1="234" y1="66" x2="234" y2="70" stroke="#5e81ac" stroke-width="2" stroke-linecap="round" /><rect x="215" y="53" width="6" height="12" rx="1" fill="#4c566a" stroke="#5e81ac" stroke-width="1.5" /><rect x="160" y="50" width="10" height="8" rx="2" fill="#4c566a" stroke="#5e81ac" stroke-width="1.5" /><rect x="75" y="78" width="22" height="38" rx="8" fill="#3b4252" stroke="#5e81ac" stroke-width="1.8" /><line x1="80" y1="86" x2="92" y2="86" stroke="#5e81ac" stroke-width="1.5" stroke-linecap="round" /><line x1="80" y1="94" x2="92" y2="94" stroke="#5e81ac" stroke-width="1.5" stroke-linecap="round" /><line x1="80" y1="102" x2="92" y2="102" stroke="#5e81ac" stroke-width="1.5" stroke-linecap="round" /><path d="M110 78 L110 94 L130 94 L130 78" fill="none" stroke="#5e81ac" stroke-width="2" /><line x1="120" y1="78" x2="120" y2="86" stroke="#5e81ac" stroke-width="2" /><rect x="145" y="78" width="24" height="48" rx="5" fill="#3b4252" stroke="#5e81ac" stroke-width="1.8" /><line x1="150" y1="88" x2="164" y2="88" stroke="#5e81ac" stroke-width="1.5" /><line x1="150" y1="98" x2="164" y2="98" stroke="#5e81ac" stroke-width="1.5" /><line x1="150" y1="108" x2="164" y2="108" stroke="#5e81ac" stroke-width="1.5" /><rect x="5" y="64" width="42" height="8" rx="4" fill="#3b4252" stroke="#5e81ac" stroke-width="1.8" /><rect x="12" y="60" width="8" height="16" rx="3" fill="#2e3440" stroke="#5e81ac" stroke-width="1.5" /><rect x="125" y="56" width="18" height="6" rx="3" fill="#4c566a" stroke="#5e81ac" stroke-width="1.5" /><circle cx="134" cy="59" r="3" fill="#5e81ac" /><circle cx="249" cy="68" r="5" fill="#2e3440" stroke="#5e81ac" stroke-width="2" /></svg>`,
             rifle: `<svg viewBox="0 0 300 160" xmlns="http://www.w3.org/2000/svg"><rect x="50" y="68" width="130" height="26" rx="6" fill="#2e3440" stroke="#bf616a" stroke-width="1.8" /><rect x="180" y="76" width="70" height="9" rx="4" fill="#3b4252" stroke="#bf616a" stroke-width="1.8" /><rect x="220" y="62" width="12" height="20" rx="2" fill="#4c566a" stroke="#bf616a" stroke-width="1.8" /><rect x="224" y="50" width="6" height="14" rx="1" fill="#3b4252" stroke="#bf616a" stroke-width="1.5" /><rect x="180" y="68" width="55" height="7" rx="3" fill="#434c5e" stroke="#bf616a" stroke-width="1.5" /><line x1="190" y1="92" x2="248" y2="92" stroke="#5e81ac" stroke-width="2" stroke-linecap="round" /><path d="M120 94 L120 134 Q120 142 128 142 L150 142 Q158 142 158 134 L158 94 Z" fill="#3b4252" stroke="#bf616a" stroke-width="1.8" /><line x1="128" y1="108" x2="148" y2="108" stroke="#bf616a" stroke-width="1.5" /><line x1="128" y1="118" x2="148" y2="118" stroke="#bf616a" stroke-width="1.5" /><line x1="128" y1="128" x2="148" y2="128" stroke="#bf616a" stroke-width="1.5" /><rect x="78" y="94" width="24" height="44" rx="8" fill="#3b4252" stroke="#bf616a" stroke-width="1.8" /><line x1="84" y1="104" x2="96" y2="104" stroke="#bf616a" stroke-width="1.5" /><line x1="84" y1="114" x2="96" y2="114" stroke="#bf616a" stroke-width="1.5" /><line x1="84" y1="124" x2="96" y2="124" stroke="#bf616a" stroke-width="1.5" /><path d="M112 94 L112 110 L134 110 L134 94" fill="none" stroke="#bf616a" stroke-width="2" /><line x1="122" y1="94" x2="122" y2="102" stroke="#bf616a" stroke-width="2" /><path d="M8 72 L48 72 L48 96 L8 96 Z" fill="#4a3a2a" stroke="#bf616a" stroke-width="1.8" /><line x1="16" y1="78" x2="16" y2="90" stroke="#bf616a" stroke-width="1.5" /><line x1="28" y1="78" x2="28" y2="90" stroke="#bf616a" stroke-width="1.5" /><line x1="40" y1="78" x2="40" y2="90" stroke="#bf616a" stroke-width="1.5" /><rect x="132" y="57" width="52" height="13" rx="6" fill="#4a3a2a" stroke="#bf616a" stroke-width="1.5" /><rect x="132" y="73" width="52" height="16" rx="6" fill="#4a3a2a" stroke="#bf616a" stroke-width="1.5" /><rect x="248" y="74" width="14" height="13" rx="4" fill="#3b4252" stroke="#bf616a" stroke-width="1.8" /><line x1="254" y1="78" x2="254" y2="84" stroke="#bf616a" stroke-width="2" /><line x1="260" y1="78" x2="260" y2="84" stroke="#bf616a" stroke-width="2" /></svg>`,
-            machine: `<svg viewBox="0 0 320 160" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="60" width="150" height="32" rx="8" fill="#2e3440" stroke="#a3be8c" stroke-width="1.8" /><rect x="100" y="44" width="80" height="16" rx="5" fill="#3b4252" stroke="#a3be8c" stroke-width="1.8" /><rect x="130" y="38" width="22" height="6" rx="3" fill="#4c566a" stroke="#a3be8c" stroke-width="1.5" /><rect x="210" y="68" width="80" height="16" rx="6" fill="#3b4252" stroke="#a3be8c" stroke-width="1.8" /><circle cx="228" cy="76" r="4" fill="#1b1e24" stroke="#a3be8c" stroke-width="1.5" /><circle cx="244" cy="76" r="4" fill="#1b1e24" stroke="#a3be8c" stroke-width="1.5" /><circle cx="260" cy="76" r="4" fill="#1b1e24" stroke="#a3be8c" stroke-width="1.5" /><circle cx="276" cy="76" r="4" fill="#1b1e24" stroke="#a3be8c" stroke-width="1.5" /><rect x="288" y="70" width="14" height="12" rx="4" fill="#4c566a" stroke="#a3be8c" stroke-width="1.8" /><line x1="240" y1="92" x2="220" y2="115" stroke="#a3be8c" stroke-width="3" stroke-linecap="round" /><line x1="240" y1="92" x2="260" y2="115" stroke="#a3be8c" stroke-width="3" stroke-linecap="round" /><circle cx="240" cy="92" r="3" fill="#a3be8c" /><rect x="92" y="92" width="24" height="42" rx="8" fill="#3b4252" stroke="#a3be8c" stroke-width="1.8" /><line x1="98" y1="102" x2="110" y2="102" stroke="#a3be8c" stroke-width="1.5" /><line x1="98" y1="112" x2="110" y2="112" stroke="#a3be8c" stroke-width="1.5" /><line x1="98" y1="122" x2="110" y2="122" stroke="#a3be8c" stroke-width="1.5" /><path d="M128 92 L128 110 L150 110 L150 92" fill="none" stroke="#a3be8c" stroke-width="2" /><line x1="139" y1="92" x2="139" y2="100" stroke="#a3be8c" stroke-width="2" /><rect x="10" y="64" width="50" height="12" rx="5" fill="#3b4252" stroke="#a3be8c" stroke-width="1.8" /><rect x="18" y="76" width="8" height="28" rx="4" fill="#3b4252" stroke="#a3be8c" stroke-width="1.5" /><rect x="38" y="76" width="8" height="28" rx="4" fill="#3b4252" stroke="#a3be8c" stroke-width="1.5" /><line x1="22" y1="82" x2="42" y2="82" stroke="#a3be8c" stroke-width="2" /><line x1="22" y1="94" x2="42" y2="94" stroke="#a3be8c" stroke-width="2" /><rect x="155" y="50" width="50" height="8" rx="4" fill="#4c566a" stroke="#a3be8c" stroke-width="1.5" /><circle cx="165" cy="54" r="4" fill="#2e3440" stroke="#a3be8c" stroke-width="1.2" /><circle cx="178" cy="54" r="4" fill="#2e3440" stroke="#a3be8c" stroke-width="1.2" /><circle cx="191" cy="54" r="4" fill="#2e3440" stroke="#a3be8c" stroke-width="1.2" /><rect x="90" y="36" width="50" height="8" rx="4" fill="#4c566a" stroke="#a3be8c" stroke-width="1.5" /></svg>`,
             sniper: `<svg viewBox="0 0 340 150" xmlns="http://www.w3.org/2000/svg"><rect x="70" y="65" width="140" height="20" rx="4" fill="#2e3440" stroke="#d08770" stroke-width="1.8" /><rect x="210" y="69" width="95" height="8" rx="3" fill="#3b4252" stroke="#d08770" stroke-width="1.8" /><rect x="295" y="66" width="12" height="14" rx="3" fill="#4c566a" stroke="#d08770" stroke-width="1.8" /><line x1="300" y1="70" x2="300" y2="76" stroke="#d08770" stroke-width="2" /><rect x="100" y="46" width="90" height="14" rx="7" fill="#1e222a" stroke="#d08770" stroke-width="1.8" /><circle cx="115" cy="53" r="5" fill="#2e3440" stroke="#d08770" stroke-width="1.5" /><circle cx="175" cy="53" r="5" fill="#2e3440" stroke="#d08770" stroke-width="1.5" /><line x1="140" y1="46" x2="140" y2="60" stroke="#d08770" stroke-width="2" /><line x1="160" y1="46" x2="160" y2="60" stroke="#d08770" stroke-width="2" /><rect x="118" y="42" width="6" height="18" rx="2" fill="#4c566a" stroke="#d08770" stroke-width="1.2" /><rect x="168" y="42" width="6" height="18" rx="2" fill="#4c566a" stroke="#d08770" stroke-width="1.2" /><rect x="150" y="82" width="18" height="6" rx="3" fill="#4c566a" stroke="#d08770" stroke-width="1.5" /><circle cx="159" cy="85" r="4" fill="#d08770" /><rect x="135" y="85" width="30" height="28" rx="4" fill="#3b4252" stroke="#d08770" stroke-width="1.8" /><line x1="142" y1="94" x2="158" y2="94" stroke="#d08770" stroke-width="1.5" /><line x1="142" y1="104" x2="158" y2="104" stroke="#d08770" stroke-width="1.5" /><rect x="92" y="85" width="22" height="38" rx="8" fill="#3b4252" stroke="#d08770" stroke-width="1.8" /><line x1="98" y1="93" x2="108" y2="93" stroke="#d08770" stroke-width="1.5" /><line x1="98" y1="103" x2="108" y2="103" stroke="#d08770" stroke-width="1.5" /><path d="M125 85 L125 100 L145 100 L145 85" fill="none" stroke="#d08770" stroke-width="2" /><line x1="135" y1="85" x2="135" y2="92" stroke="#d08770" stroke-width="2" /><rect x="15" y="70" width="55" height="14" rx="6" fill="#3b4252" stroke="#d08770" stroke-width="1.8" /><rect x="30" y="84" width="12" height="24" rx="4" fill="#3b4252" stroke="#d08770" stroke-width="1.5" /><rect x="48" y="84" width="12" height="24" rx="4" fill="#3b4252" stroke="#d08770" stroke-width="1.5" /><rect x="60" y="58" width="30" height="10" rx="4" fill="#4c566a" stroke="#d08770" stroke-width="1.5" /></svg>`,
             shotgun: `<svg viewBox="0 0 320 140" xmlns="http://www.w3.org/2000/svg"><rect x="55" y="58" width="120" height="22" rx="5" fill="#2e3440" stroke="#b48ead" stroke-width="1.8" /><rect x="175" y="64" width="100" height="10" rx="4" fill="#3b4252" stroke="#b48ead" stroke-width="1.8" /><line x1="190" y1="66" x2="260" y2="66" stroke="#b48ead" stroke-width="2" stroke-dasharray="3 3" /><rect x="175" y="74" width="90" height="8" rx="4" fill="#434c5e" stroke="#b48ead" stroke-width="1.5" /><rect x="195" y="80" width="55" height="10" rx="5" fill="#4c566a" stroke="#b48ead" stroke-width="1.8" /><line x1="205" y1="84" x2="205" y2="86" stroke="#b48ead" stroke-width="2" /><line x1="215" y1="84" x2="215" y2="86" stroke="#b48ead" stroke-width="2" /><line x1="225" y1="84" x2="225" y2="86" stroke="#b48ead" stroke-width="2" /><line x1="235" y1="84" x2="235" y2="86" stroke="#b48ead" stroke-width="2" /><rect x="260" y="54" width="8" height="14" rx="2" fill="#4c566a" stroke="#b48ead" stroke-width="1.5" /><rect x="8" y="62" width="52" height="14" rx="6" fill="#4a3a2a" stroke="#b48ead" stroke-width="1.8" /><rect x="75" y="80" width="22" height="42" rx="8" fill="#3b4252" stroke="#b48ead" stroke-width="1.8" /><line x1="81" y1="90" x2="92" y2="90" stroke="#b48ead" stroke-width="1.5" /><line x1="81" y1="100" x2="92" y2="100" stroke="#b48ead" stroke-width="1.5" /><line x1="81" y1="110" x2="92" y2="110" stroke="#b48ead" stroke-width="1.5" /><path d="M105 80 L105 98 L125 98 L125 80" fill="none" stroke="#b48ead" stroke-width="2" /><line x1="115" y1="80" x2="115" y2="88" stroke="#b48ead" stroke-width="2" /><rect x="125" y="62" width="30" height="8" rx="4" fill="#4c566a" stroke="#b48ead" stroke-width="1.2" /><circle cx="135" cy="66" r="2.5" fill="#b48ead" /><circle cx="143" cy="66" r="2.5" fill="#b48ead" /><circle cx="151" cy="66" r="2.5" fill="#b48ead" /></svg>`,
             pistol: `<svg viewBox="0 0 220 140" xmlns="http://www.w3.org/2000/svg"><rect x="30" y="48" width="130" height="22" rx="5" fill="#2e3440" stroke="#ebcb8b" stroke-width="1.8" /><rect x="160" y="52" width="22" height="14" rx="4" fill="#3b4252" stroke="#ebcb8b" stroke-width="1.8" /><circle cx="175" cy="59" r="5" fill="#1e222a" stroke="#ebcb8b" stroke-width="1.8" /><rect x="30" y="70" width="110" height="16" rx="4" fill="#3b4252" stroke="#ebcb8b" stroke-width="1.8" /><rect x="50" y="86" width="40" height="48" rx="10" fill="#2e3440" stroke="#ebcb8b" stroke-width="1.8" /><line x1="58" y1="96" x2="82" y2="96" stroke="#ebcb8b" stroke-width="1.5" /><line x1="58" y1="106" x2="82" y2="106" stroke="#ebcb8b" stroke-width="1.5" /><line x1="58" y1="116" x2="82" y2="116" stroke="#ebcb8b" stroke-width="1.5" /><path d="M100 86 L100 108 L128 108 L128 86" fill="none" stroke="#ebcb8b" stroke-width="2.5" /><line x1="114" y1="86" x2="114" y2="96" stroke="#ebcb8b" stroke-width="2" /><rect x="58" y="130" width="24" height="6" rx="3" fill="#4c566a" stroke="#ebcb8b" stroke-width="1.2" /><rect x="50" y="42" width="8" height="8" rx="2" fill="#4c566a" stroke="#ebcb8b" stroke-width="1.2" /><rect x="140" y="42" width="8" height="8" rx="2" fill="#4c566a" stroke="#ebcb8b" stroke-width="1.2" /><line x1="40" y1="66" x2="140" y2="66" stroke="#ebcb8b" stroke-width="2" stroke-dasharray="4 4" /></svg>`,
+            machine: `<svg viewBox="0 0 320 160" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="60" width="150" height="32" rx="8" fill="#2e3440" stroke="#a3be8c" stroke-width="1.8" /><rect x="100" y="44" width="80" height="16" rx="5" fill="#3b4252" stroke="#a3be8c" stroke-width="1.8" /><rect x="130" y="38" width="22" height="6" rx="3" fill="#4c566a" stroke="#a3be8c" stroke-width="1.5" /><rect x="210" y="68" width="80" height="16" rx="6" fill="#3b4252" stroke="#a3be8c" stroke-width="1.8" /><circle cx="228" cy="76" r="4" fill="#1b1e24" stroke="#a3be8c" stroke-width="1.5" /><circle cx="244" cy="76" r="4" fill="#1b1e24" stroke="#a3be8c" stroke-width="1.5" /><circle cx="260" cy="76" r="4" fill="#1b1e24" stroke="#a3be8c" stroke-width="1.5" /><circle cx="276" cy="76" r="4" fill="#1b1e24" stroke="#a3be8c" stroke-width="1.5" /><rect x="288" y="70" width="14" height="12" rx="4" fill="#4c566a" stroke="#a3be8c" stroke-width="1.8" /><line x1="240" y1="92" x2="220" y2="115" stroke="#a3be8c" stroke-width="3" stroke-linecap="round" /><line x1="240" y1="92" x2="260" y2="115" stroke="#a3be8c" stroke-width="3" stroke-linecap="round" /><circle cx="240" cy="92" r="3" fill="#a3be8c" /><rect x="92" y="92" width="24" height="42" rx="8" fill="#3b4252" stroke="#a3be8c" stroke-width="1.8" /><line x1="98" y1="102" x2="110" y2="102" stroke="#a3be8c" stroke-width="1.5" /><line x1="98" y1="112" x2="110" y2="112" stroke="#a3be8c" stroke-width="1.5" /><line x1="98" y1="122" x2="110" y2="122" stroke="#a3be8c" stroke-width="1.5" /><path d="M128 92 L128 110 L150 110 L150 92" fill="none" stroke="#a3be8c" stroke-width="2" /><line x1="139" y1="92" x2="139" y2="100" stroke="#a3be8c" stroke-width="2" /><rect x="10" y="64" width="50" height="12" rx="5" fill="#3b4252" stroke="#a3be8c" stroke-width="1.8" /><rect x="18" y="76" width="8" height="28" rx="4" fill="#3b4252" stroke="#a3be8c" stroke-width="1.5" /><rect x="38" y="76" width="8" height="28" rx="4" fill="#3b4252" stroke="#a3be8c" stroke-width="1.5" /><line x1="22" y1="82" x2="42" y2="82" stroke="#a3be8c" stroke-width="2" /><line x1="22" y1="94" x2="42" y2="94" stroke="#a3be8c" stroke-width="2" /><rect x="155" y="50" width="50" height="8" rx="4" fill="#4c566a" stroke="#a3be8c" stroke-width="1.5" /><circle cx="165" cy="54" r="4" fill="#2e3440" stroke="#a3be8c" stroke-width="1.2" /><circle cx="178" cy="54" r="4" fill="#2e3440" stroke="#a3be8c" stroke-width="1.2" /><circle cx="191" cy="54" r="4" fill="#2e3440" stroke="#a3be8c" stroke-width="1.2" /><rect x="90" y="36" width="50" height="8" rx="4" fill="#4c566a" stroke="#a3be8c" stroke-width="1.5" /></svg>`,
             medkit: `<svg viewBox="0 0 220 170" xmlns="http://www.w3.org/2000/svg"><rect x="30" y="50" width="160" height="100" rx="18" fill="#2e3440" stroke="#88c0d0" stroke-width="2.2" /><path d="M30 70 L190 70 L190 50 Q190 32 170 32 L50 32 Q30 32 30 50 Z" fill="#3b4252" stroke="#88c0d0" stroke-width="2.2" /><path d="M80 32 L80 18 Q80 8 90 8 L130 8 Q140 8 140 18 L140 32" fill="none" stroke="#88c0d0" stroke-width="3" stroke-linecap="round" /><rect x="95" y="80" width="30" height="50" rx="6" fill="#bf616a" stroke="#88c0d0" stroke-width="1.8" /><rect x="80" y="95" width="60" height="20" rx="6" fill="#bf616a" stroke="#88c0d0" stroke-width="1.8" /><rect x="108" y="82" width="10" height="46" rx="3" fill="#eceff4" /><rect x="85" y="98" width="46" height="10" rx="3" fill="#eceff4" /><rect x="45" y="110" width="20" height="30" rx="4" fill="#4c566a" stroke="#88c0d0" stroke-width="1.5" /><rect x="155" y="110" width="20" height="30" rx="4" fill="#4c566a" stroke="#88c0d0" stroke-width="1.5" /><circle cx="55" cy="125" r="4" fill="#2e3440" stroke="#88c0d0" stroke-width="1.5" /><circle cx="165" cy="125" r="4" fill="#2e3440" stroke="#88c0d0" stroke-width="1.5" /><line x1="60" y1="130" x2="160" y2="130" stroke="#88c0d0" stroke-width="2" stroke-dasharray="6 4" opacity="0.7" /></svg>`,
             vest: `<svg viewBox="0 0 220 180" xmlns="http://www.w3.org/2000/svg"><path d="M60 30 L100 18 L120 18 L160 30 L160 110 L145 150 L75 150 L60 110 Z" fill="#2e3440" stroke="#8fbcbb" stroke-width="2.2" /><path d="M95 30 L110 30 L125 55 L95 55 Z" fill="#1b1e24" stroke="#8fbcbb" stroke-width="1.8" /><path d="M60 45 L60 100 L75 115 L75 60 Z" fill="#1b1e24" stroke="#8fbcbb" stroke-width="1.5" /><path d="M160 45 L160 100 L145 115 L145 60 Z" fill="#1b1e24" stroke="#8fbcbb" stroke-width="1.5" /><rect x="82" y="65" width="56" height="65" rx="10" fill="#3b4252" stroke="#8fbcbb" stroke-width="2" /><line x1="95" y1="80" x2="125" y2="80" stroke="#8fbcbb" stroke-width="1.5" /><line x1="95" y1="95" x2="125" y2="95" stroke="#8fbcbb" stroke-width="1.5" /><line x1="95" y1="110" x2="125" y2="110" stroke="#8fbcbb" stroke-width="1.5" /><rect x="60" y="85" width="18" height="10" rx="4" fill="#4c566a" stroke="#8fbcbb" stroke-width="1.5" /><rect x="142" y="85" width="18" height="10" rx="4" fill="#4c566a" stroke="#8fbcbb" stroke-width="1.5" /><rect x="85" y="38" width="10" height="22" rx="4" fill="#4c566a" stroke="#8fbcbb" stroke-width="1.5" /><rect x="125" y="38" width="10" height="22" rx="4" fill="#4c566a" stroke="#8fbcbb" stroke-width="1.5" /><line x1="82" y1="122" x2="138" y2="122" stroke="#8fbcbb" stroke-width="1.5" stroke-dasharray="3 3" /><line x1="82" y1="132" x2="138" y2="132" stroke="#8fbcbb" stroke-width="1.5" stroke-dasharray="3 3" /><rect x="100" y="138" width="20" height="10" rx="4" fill="#8fbcbb" opacity="0.6" /><path d="M110 70 L120 76 L120 90 L110 96 L100 90 L100 76 Z" fill="#88c0d0" opacity="0.4" stroke="#8fbcbb" stroke-width="1.2" /></svg>`
         };
@@ -295,7 +293,7 @@
                         updateWeaponUI(); updateCameraZoom();
                         if (weapons[w].name === 'SNIPER') zoomUi.style.display = 'flex'; else zoomUi.style.display = 'none';
                     };
-                } else { slot.innerHTML = `<div style="font-size: 20px; opacity:0.3">🚫</div>EMPTY`; }
+                } else { slot.innerHTML = `EMPTY`; }
                 weaponInventory.appendChild(slot);
             });
         }
@@ -310,6 +308,7 @@
             for(let i=0; i<10; i++) spawnCrate();
             healthFill.style.width = '100%'; armorFill.style.width = '0%'; scoreDisplay.innerText = '💀 0';
             updateWeaponUI(); updateCameraZoom();
+            lastFrameTime = performance.now();
         }
 
         window.endTheMatch = async function endTheMatch(reason, didWin) {
@@ -317,32 +316,53 @@
             gameEnded = true; gameOver = true;
             document.getElementById("gameOverScreen").classList.remove("hidden");
             document.getElementById("gameOverText").innerText = reason;
-            // ✅ Wait for last kill POST to hit the server before settling
             await waitForPendingKills();
             settleMatch(didWin);
         }
 
         async function settleMatch(didWin) {
             try {
-                const res = await fetch(`${API_BASE}/mini/end/${roomCode}`, {
+                const res = await fetch(API_BASE + "/mini/end/" + roomCode, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ winningTeam: didWin ? 1 : 2 })
                 });
                 const data = await res.json();
+
+                const kills = data.kills || 0;
+                const required = data.killsRequired || killsRequired;
+                const killsOK = kills >= required;
+                const survived = data.won === true;
+
                 const payoutEl = document.getElementById("gameOverPayout");
+                const titleEl = document.getElementById("gameOverTitle");
+                const textEl = document.getElementById("gameOverText");
+
+                const killCheck = killsOK ? "[PASS]" : "[FAIL]";
+                const surviveCheck = survived ? "[PASS]" : "[FAIL]";
+                const surviveText = survived ? "Survived" : "Died";
+
                 if (data.won) {
-                    const p = (data.payouts || []).find(x => String(x.userId) === String(userId));
-                    payoutEl.innerText = p ? `You won ₦${Number(p.amount).toFixed(2)}!` : "You won!";
-                    payoutEl.style.color = "#22c55e";
+                    const p = (data.payouts || []).find(function(x) { return String(x.userId) === String(userId); });
+                    const amount = p ? Number(p.amount).toFixed(2) : "0.00";
+                    titleEl.innerText = "YOU WON!";
+                    titleEl.style.color = "#22c55e";
+                    textEl.innerHTML = killCheck + " Kill " + required + " bots = " + kills + "/" + required + " kills<br>" +
+                                       surviveCheck + " Stay alive = " + surviveText;
+                    payoutEl.innerHTML = "<div style='color:#22c55e'>+" + amount + " NGN added to your balance</div>";
                 } else {
-                    const req = data.killsRequired ?? killsRequired;
-                    payoutEl.innerText = `You lost this round. Kills: ${data.kills ?? 0}/${req}`;
-                    payoutEl.style.color = "#ef4444";
+                    titleEl.innerText = "YOU LOST";
+                    titleEl.style.color = "#ef4444";
+                    textEl.innerHTML = killCheck + " Kill " + required + " bots = " + kills + "/" + required + " kills<br>" +
+                                       surviveCheck + " Stay alive = " + surviveText;
+                    let reason = "You died before time ran out";
+                    if (!killsOK && !survived) reason = "You died AND missed the kill target";
+                    else if (!killsOK) reason = "You needed " + (required - kills) + " more kill(s)";
+                    payoutEl.innerHTML = "<div style='color:#ef4444'>Stake lost. " + reason + "</div>";
                 }
             } catch(e) {
                 console.log(e);
-                document.getElementById("gameOverPayout").innerText = "Error settling. Check dashboard.";
+                document.getElementById("gameOverPayout").innerText = "Error settling.";
             }
         }
 
@@ -369,60 +389,103 @@
             }
         }
 
-        function update() {
+        // ── DT-AWARE UPDATE ──
+        function update(mult) {
             if (gameOver) return;
-            if (shakeTime > 0) shakeTime--;
+
+            if (shakeTime > 0) shakeTime -= mult;
+
             if (player.ammo <= 0 && !player.isReloading) window.gameInstance.reloadWeapon();
-            if (player.isReloading) { player.reloadTimer--; if (player.reloadTimer <= 0) { player.isReloading = false; player.ammo = getCurrentWeapon().maxAmmo; } }
-            player.inBush = false; for (let b of bushes) { if (Math.hypot(player.x - b.x, player.y - b.y) < b.r) { player.inBush = true; break; } }
+            if (player.isReloading) { player.reloadTimer -= mult; if (player.reloadTimer <= 0) { player.isReloading = false; player.ammo = getCurrentWeapon().maxAmmo; } }
+
+            player.inBush = false;
+            for (let b of bushes) { if (Math.hypot(player.x - b.x, player.y - b.y) < b.r) { player.inBush = true; break; } }
+
+            // Aim direction
             if (shootAnalogActive && (Math.abs(shootVector.x) > 0.1 || Math.abs(shootVector.y) > 0.1)) player.aimAngle = Math.atan2(shootVector.y, shootVector.x);
             else if (moveAnalogActive && (Math.abs(moveVector.x) > 0.1 || Math.abs(moveVector.y) > 0.1)) player.aimAngle = Math.atan2(moveVector.y, moveVector.x);
             else { const mx = camera.x + (mouseX - canvas.width/2) / camera.zoom; const my = camera.y + (mouseY - canvas.height/2) / camera.zoom; player.aimAngle = Math.atan2(my - player.y, mx - player.x); }
+
+            // Movement — scaled by DT
             let moveX = 0, moveY = 0;
             if (moveAnalogActive) { moveX = moveVector.x * player.speed; moveY = moveVector.y * player.speed; }
             else { if (keys.a) moveX -= 1; if (keys.d) moveX += 1; if (keys.w) moveY -= 1; if (keys.s) moveY += 1; if (moveX !== 0 || moveY !== 0) { const len = Math.hypot(moveX, moveY); moveX = (moveX / len) * player.speed; moveY = (moveY / len) * player.speed; } }
+
             player.vx = moveX; player.vy = moveY;
-            player.x = Math.max(player.radius, Math.min(MAP_W - player.radius, player.x + moveX)); player.y = Math.max(player.radius, Math.min(MAP_H - player.radius, player.y + moveY));
+            player.x = Math.max(player.radius, Math.min(MAP_W - player.radius, player.x + moveX * mult));
+            player.y = Math.max(player.radius, Math.min(MAP_H - player.radius, player.y + moveY * mult));
             C.resolveWallCollisions(player, walls);
-            camera.x += (player.x - camera.x) * 0.1; camera.y += (player.y - camera.y) * 0.1;
-            if (player.invincible) { player.invincibleTimer--; if (player.invincibleTimer <= 0) player.invincible = false; }
-            if (player.shootTimer > 0) player.shootTimer--;
+
+            // Camera — frame-rate independent lerp
+            const camLerp = 1 - Math.pow(0.9, mult);
+            camera.x += (player.x - camera.x) * camLerp;
+            camera.y += (player.y - camera.y) * camLerp;
+
+            if (player.invincible) { player.invincibleTimer -= mult; if (player.invincibleTimer <= 0) player.invincible = false; }
+            if (player.shootTimer > 0) player.shootTimer -= mult;
             if (shootAnalogActive && (Math.abs(shootVector.x) > 0.25 || Math.abs(shootVector.y) > 0.25)) shootBullet();
 
-            // Bullets
+            // Bullets — DT scaled
             for (let i = bullets.length - 1; i >= 0; i--) {
-                const b = bullets[i]; b.x += b.vx; b.y += b.vy; b.life--;
-                let hitWall = false; for (let w of walls) { if (C.rectCollide(b.x, b.y, b.radius, w)) { hitWall = true; break; } }
+                const b = bullets[i];
+                const prevX = b.x, prevY = b.y;
+                b.x += b.vx * mult; b.y += b.vy * mult; b.life -= mult;
+                
+                let hitWall = false; 
+                for (let w of walls) { if (C.rectCollide(b.x, b.y, b.radius, w)) { hitWall = true; break; } }
                 if (hitWall || b.life <= 0) { bullets.splice(i, 1); continue; }
-                if (b.friendly) {
-                    for (let j = enemies.length - 1; j >= 0; j--) {
-                        const e = enemies[j];
-                        if (Math.hypot(b.x - e.x, b.y - e.y) < b.radius + e.radius) {
-                            e.health -= b.dmg; bullets.splice(i, 1);
-                            if (e.health <= 0) { enemies.splice(j, 1); score += 15; scoreDisplay.innerText = `💀 ${score}`; reportKill(); if(Math.random() > 0.6) spawnCrate(); }
-                            break;
+                
+                // ✅ SWEPT collision: check points along the path travelled this frame
+                const steps = Math.max(1, Math.ceil(Math.hypot(b.vx * mult, b.vy * mult) / 8));
+                let hit = false;
+                for (let s = 0; s <= steps; s++) {
+                    const t = s / steps;
+                    const cx = prevX + (b.x - prevX) * t;
+                    const cy = prevY + (b.y - prevY) * t;
+                    
+                    if (b.friendly) {
+                        for (let j = enemies.length - 1; j >= 0; j--) {
+                            const e = enemies[j];
+                            if (Math.hypot(cx - e.x, cy - e.y) < b.radius + e.radius) {
+                                e.health -= b.dmg;
+                                if (e.health <= 0) { 
+                                    enemies.splice(j, 1); 
+                                    score += 15; 
+                                    scoreDisplay.innerText = `💀 ${score}`; 
+                                    if (typeof reportKill === "function") reportKill(); 
+                                    if(Math.random() > 0.6) spawnCrate(); 
+                                }
+                                hit = true;
+                                break;
+                            }
+                        }
+                    } else {
+                        if (Math.hypot(cx - player.x, cy - player.y) < b.radius + player.radius) { 
+                            damagePlayer(12); 
+                            hit = true; 
                         }
                     }
-                } else {
-                    if (Math.hypot(b.x - player.x, b.y - player.y) < b.radius + player.radius) { damagePlayer(12); bullets.splice(i, 1); }
+                    if (hit) break;
                 }
+                if (hit) { bullets.splice(i, 1); }
             }
 
-            // Bombs
+            // Bombs — DT scaled
             for (let i = bombs.length - 1; i >= 0; i--) {
-                const b = bombs[i]; b.timer--;
+                const b = bombs[i]; b.timer -= mult;
                 if (b.timer <= 0) {
                     shakeTime = 20;
                     for (let j = enemies.length - 1; j >= 0; j--) {
                         if (Math.hypot(b.x - enemies[j].x, b.y - enemies[j].y) < b.radius) {
-                            enemies.splice(j, 1); score += 15; scoreDisplay.innerText = `💀 ${score}`; reportKill();
+                            enemies.splice(j, 1); score += 15; scoreDisplay.innerText = `💀 ${score}`; 
+                            if (typeof reportKill === "function") reportKill();
                         }
                     }
                     bombs.splice(i, 1);
                 }
             }
 
-            // Crates
+            // Crates (not DT-dependent — pickup is instant)
             for (let i = crates.length - 1; i >= 0; i--) {
                 const c = crates[i];
                 if (Math.hypot(c.x - player.x, c.y - player.y) < player.radius + 25) {
@@ -439,15 +502,25 @@
                 }
             }
 
-            // Spawn bots (SOLO ONLY - always spawn)
-            if (enemySpawnTimer <= 0 && enemies.length < 15) { spawnEnemy(); enemySpawnTimer = 100; } else { enemySpawnTimer--; }
+            // Spawn bots — DT-scaled timer
+            if (enemySpawnTimer <= 0 && enemies.length < 15) { spawnEnemy(); enemySpawnTimer = 100; } else { enemySpawnTimer -= mult; }
 
-            // Enemy AI
+            // Enemy AI — DT scaled
             for (let i = enemies.length - 1; i >= 0; i--) {
-                const e = enemies[i]; const dx = player.x - e.x, dy = player.y - e.y; const dist = Math.hypot(dx, dy);
-                if (dist > 1) { e.vx = (dx / dist) * 2.0; e.vy = (dy / dist) * 2.0; e.x += e.vx; e.y += e.vy; }
+                const e = enemies[i];
+                const dx = player.x - e.x, dy = player.y - e.y; const dist = Math.hypot(dx, dy);
+
+                // Move toward player — DT-scaled
+                if (dist > 1) {
+                    e.vx = (dx / dist) * 2.0;
+                    e.vy = (dy / dist) * 2.0;
+                    e.x += e.vx * mult;
+                    e.y += e.vy * mult;
+                }
                 C.resolveWallCollisions(e, walls);
-                e.shootTimer--;
+
+                // Shoot cooldown — DT-scaled
+                e.shootTimer -= mult;
                 if (e.shootTimer <= 0) {
                     const bw = e.botWeapon || 'pistol';
                     const bs = BOT_WEAPON_STATS[bw];
@@ -466,7 +539,14 @@
                     }
                     e.shootTimer = bs.cooldown + Math.random() * bs.cooldown * 0.5;
                 }
-                if (dist < e.radius + player.radius) { damagePlayer(20); const pa = Math.atan2(e.y - player.y, e.x - player.x); e.x += Math.cos(pa) * 15; e.y += Math.sin(pa) * 15; }
+
+                // Collision with player
+                if (dist < e.radius + player.radius) {
+                    damagePlayer(20);
+                    const pa = Math.atan2(e.y - player.y, e.x - player.x);
+                    e.x += Math.cos(pa) * 15 * mult;
+                    e.y += Math.sin(pa) * 15 * mult;
+                }
             }
         }
 
@@ -510,7 +590,6 @@
             ctx.translate(canvas.width / 2 + shakeX, canvas.height / 2 + shakeY);
             ctx.scale(camera.zoom, camera.zoom); ctx.translate(-camera.x, -camera.y);
 
-            // Themed ground + walls + bushes
             const theme = window.currentTheme || {};
             const wallCol = theme.wallColor || '#34495e';
             const wallBorder = theme.wallBorder || '#2c3e50';
@@ -519,8 +598,7 @@
             const groundTint = theme.groundTint || '#2b4a66';
             const groundLight = theme.groundLight || '#7fa9c7';
 
-            ctx.fillStyle = groundTint;
-            ctx.fillRect(0, 0, MAP_W, MAP_H);
+            ctx.fillStyle = groundTint; ctx.fillRect(0, 0, MAP_W, MAP_H);
 
             ctx.strokeStyle = groundLight; ctx.lineWidth = 2; ctx.globalAlpha = 0.15;
             for (let i = 0; i < MAP_W; i += 100) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, MAP_H); ctx.stroke(); }
@@ -534,7 +612,6 @@
             bombs.forEach(b => { ctx.beginPath(); ctx.arc(b.x, b.y, b.timer > 0 ? 10 : b.radius, 0, Math.PI*2); ctx.fillStyle = b.timer > 0 ? '#ff0000' : 'rgba(255, 100, 0, 0.4)'; ctx.fill(); });
             bullets.forEach(b => { ctx.strokeStyle = b.color; ctx.lineWidth = b.radius; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(b.x - b.vx * 1.5, b.y - b.vy * 1.5); ctx.lineTo(b.x, b.y); ctx.stroke(); });
 
-            // Bots
             enemies.forEach(e => {
                 C.drawStickman(ctx, e.x, e.y, Math.atan2(player.y - e.y, player.x - e.x), { isPlayer: false, weaponType: e.botWeapon || 'pistol', inBush: player.inBush });
                 ctx.fillStyle = '#c0392b'; ctx.fillRect(e.x - 15, e.y - 30, 30, 5);
@@ -543,24 +620,21 @@
                 ctx.fillText((e.botWeapon || 'pistol').toUpperCase(), e.x, e.y - 38);
             });
 
-            // Player
             if (!gameOver) {
                 C.drawStickman(ctx, player.x, player.y, player.aimAngle, { isPlayer: true, weaponType: player.inventory[player.currentSlot] || 'pistol', playerInBush: player.inBush, playerColor: player.color });
                 if (player.invincible) { ctx.beginPath(); ctx.arc(player.x, player.y, player.radius + 10, 0, Math.PI*2); ctx.strokeStyle = 'rgba(241, 196, 15, 0.6)'; ctx.lineWidth = 4; ctx.stroke(); }
-                // Weapon info above head
                 ctx.save();
                 ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
                 ctx.fillStyle = '#f1c40f';
                 ctx.fillText(weapons[player.inventory[player.currentSlot] || 'pistol'].name, player.x, player.y - 30);
                 ctx.font = 'bold 14px monospace'; ctx.fillStyle = '#fff';
                 if (player.isReloading) { ctx.fillStyle = '#f1c40f'; ctx.fillText('RELOADING...', player.x, player.y - 45); }
-                else { ctx.fillText(`${player.ammo} / ${weapons[player.inventory[player.currentSlot] || 'pistol'].maxAmmo}`, player.x, player.y - 45); }
+                else { ctx.fillText(`${Math.round(player.ammo)} / ${weapons[player.inventory[player.currentSlot] || 'pistol'].maxAmmo}`, player.x, player.y - 45); }
                 ctx.restore();
             }
 
             ctx.restore();
 
-            // Sniper scope
             if (player.inventory[player.currentSlot] === 'sniper' && window.gameInstance.zoomLevel > 1 && !gameOver) {
                 ctx.strokeStyle = 'rgba(255, 50, 50, 0.6)'; ctx.lineWidth = 2;
                 ctx.beginPath(); ctx.moveTo(canvas.width/2 - 30, canvas.height/2); ctx.lineTo(canvas.width/2 + 30, canvas.height/2); ctx.stroke();
@@ -569,9 +643,28 @@
             }
         }
 
-        function gameLoop() { update(); draw(); requestAnimationFrame(gameLoop); }
+        // ── DT-AWARE GAME LOOP ──
+        function gameLoop(now) {
+            now = now || performance.now();
+            let dt = (now - lastFrameTime) / 1000; // seconds
+            lastFrameTime = now;
+            
+            if (dt > MAX_DT) dt = MAX_DT;
+            if (dt < 0.001) dt = 0.001;
+            
+            // DT multiplier: 1.0 = normal 60 FPS frame
+            const mult = dt * TARGET_FPS;
+            
+            try {
+                update(mult);
+                draw();
+            } catch(err) {
+                console.error("Game loop error:", err);
+            }
+            
+            requestAnimationFrame(gameLoop);
+        }
 
-        // Joysticks
         C.setupJoystick(joystickBase, joystickKnob, () => { moveAnalogActive = true; }, (x, y) => { moveVector = { x, y }; }, () => { moveAnalogActive = false; moveVector = { x: 0, y: 0 }; });
         C.setupJoystick(shootBase, shootKnob, () => { shootAnalogActive = true; shootBullet(); }, (x, y) => { shootVector = { x, y }; }, () => { shootAnalogActive = false; shootVector = { x: 0, y: 0 }; });
 
@@ -589,13 +682,11 @@
 
         walls = window.walls.length ? window.walls : [];
         bushes = window.bushes.length ? window.bushes : [];
-        resize(); resetGame(); gameLoop();
+        resize(); resetGame();
+        requestAnimationFrame(gameLoop);
         document.body.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
     })();
 
-    // ============================================================
-    // Warn before leaving an active match
-    // ============================================================
     window.addEventListener("beforeunload", function (e) {
         if (!gameEnded && typeof gameOver !== "undefined" && !gameOver) {
             e.preventDefault();

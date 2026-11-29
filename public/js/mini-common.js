@@ -31,19 +31,26 @@ window.MiniCommon = (function() {
     }
 
     function resolveWallCollisions(ent, walls) {
+        // NaN safety — if coords are already broken, snap to center
+        if (isNaN(ent.x) || isNaN(ent.y)) { ent.x = 1200; ent.y = 900; return; }
+
         for (let wall of walls) {
             if (rectCollide(ent.x, ent.y, ent.radius, wall)) {
                 const cx = Math.max(wall.x, Math.min(ent.x, wall.x + wall.w));
                 const cy = Math.max(wall.y, Math.min(ent.y, wall.y + wall.h));
                 const dx = ent.x - cx, dy = ent.y - cy;
                 const dist = Math.hypot(dx, dy);
-                if (dist > 0) {
+
+                if (dist > 0.0001) {
                     const push = ent.radius - dist;
                     ent.x += (dx / dist) * push;
                     ent.y += (dy / dist) * push;
                 } else {
-                    ent.x += (ent.vx || 0) * -1.5;
-                    ent.y += (ent.vy || 0) * -1.5;
+                    // Center is inside wall — push toward nearest edge
+                    if (ent.x < wall.x + wall.w / 2) ent.x = wall.x - ent.radius - 1;
+                    else ent.x = wall.x + wall.w + ent.radius + 1;
+                    if (ent.y < wall.y + wall.h / 2) ent.y = wall.y - ent.radius - 1;
+                    else ent.y = wall.y + wall.h + ent.radius + 1;
                 }
             }
         }

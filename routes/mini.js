@@ -116,6 +116,21 @@ router.get("/room/:roomCode", async (req, res) => {
   try {
     const room = await MiniRoom.findOne({ roomCode: req.params.roomCode });
     if (!room) return res.status(404).json({ error: "Room not found" });
+
+    // ✅ FIX: If the room is active but the timer has expired by more than 30 seconds,
+    // it means the player loaded the game too late. Extend the timer from now.
+    if (room.status === "active" && !room.settled && room.endsAt) {
+      const secondsExpired = (Date.now() - new Date(room.endsAt).getTime()) / 1000;
+      if (secondsExpired > 30) {
+        // Player loaded too late — extend from now
+        const now = new Date();
+        room.startedAt = now;
+        room.endsAt = new Date(now.getTime() + room.timeLimit * 60 * 1000);
+        await room.save();
+        console.log(`⏰ Room ${room.roomCode}: extended timer from now because it expired ${Math.round(secondsExpired)}s ago`);
+      }
+    }
+
     res.json({ room });
   } catch (err) {
     res.status(500).json({ error: "Server error" });

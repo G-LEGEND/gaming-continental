@@ -110,9 +110,9 @@ function attachGameSocket(io) {
 
         // ✅ Spawn each player at a different corner so they don't overlap
         const spawnCorners = [
-          { x: 300, y: 300 }, { x: 2100, y: 300 },
-          { x: 300, y: 1500 }, { x: 2100, y: 1500 },
-          { x: 1200, y: 300 }, { x: 1200, y: 1500 }
+          { x: 400, y: 400 }, { x: 2000, y: 400 },
+          { x: 400, y: 1400 }, { x: 2000, y: 1400 },
+          { x: 1200, y: 400 }, { x: 1200, y: 1400 }
         ];
         const spawn = spawnCorners[room.players.size % spawnCorners.length];
 
@@ -339,12 +339,12 @@ function attachGameSocket(io) {
 
       // Random spawn at one of the map corners/edges
       const corners = [
-        { x: 200, y: 200 },
-        { x: 2200, y: 200 },
-        { x: 200, y: 1600 },
-        { x: 2200, y: 1600 },
-        { x: 1200, y: 200 },
-        { x: 1200, y: 1600 }
+        { x: 400, y: 400 },
+        { x: 2000, y: 400 },
+        { x: 400, y: 1400 },
+        { x: 2000, y: 1400 },
+        { x: 1200, y: 400 },
+        { x: 1200, y: 1400 }
       ];
       const spawn = corners[Math.floor(Math.random() * corners.length)];
 
@@ -397,18 +397,39 @@ function attachGameSocket(io) {
       const room = rooms.get(currentRoomCode);
       if (!room) return;
       const p = room.players.get(socket.id);
+      
       if (p) {
-        broadcastToRoom(io, currentRoomCode, "player-left", {
+        // 1. Mark them as disconnected, don't delete them yet
+        p.disconnected = true;
+        p.disconnectedAt = Date.now();
+        
+        // 2. Make them invisible to others instantly
+        broadcastToRoom(io, currentRoomCode, "player-disconnected", {
           socketId: socket.id,
           username: p.username
         });
-      }
-      room.players.delete(socket.id);
 
-      if (room.players.size === 0) {
-        if (room.gameEndTimer) clearTimeout(room.gameEndTimer);
-        rooms.delete(currentRoomCode);
-        console.log(`[socket] room ${currentRoomCode} cleaned up`);
+        // 3. Give them 10 seconds to reconnect
+        setTimeout(() => {
+          const currentRoom = rooms.get(currentRoomCode);
+          if (!currentRoom) return;
+          const player = currentRoom.players.get(socket.id);
+          
+          if (player && player.disconnected) {
+            // 10 seconds passed and they are STILL gone.
+            console.log(`[socket] Player ${p.username} timed out. Forfeiting.`);
+            
+            // Tell the remaining player they won
+            const others = Array.from(currentRoom.players.values()).filter(pl => pl.socketId !== socket.id);
+            if (others.length > 0) {
+              io.to(others[0].socketId).emit("game-ended", { reason: "opponent_left" });
+            }
+            
+            // Clean up room
+            if (currentRoom.gameEndTimer) clearTimeout(currentRoom.gameEndTimer);
+            rooms.delete(currentRoomCode);
+          }
+        }, 10000);
       }
     });
   });

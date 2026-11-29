@@ -254,6 +254,15 @@
             remotePlayers.delete(data.socketId);
         });
 
+        // ✅ Hide disconnected opponent
+        socket.on("player-disconnected", (data) => {
+            const p = remotePlayers.get(data.socketId);
+            if (p) { p.alive = false; p.disconnected = true; }
+        });
+
+        // ✅ Hide opponent visually when they disconnect
+
+
         socket.on("player-died", (data) => {
             const victim = remotePlayers.get(data.victimSocketId);
             if (victim) { victim.alive = false; victim.health = 0; victim.deadAt = Date.now(); }
@@ -349,8 +358,13 @@
             } catch(e) {}
         });
 
-        socket.on("game-ended", () => {
-            if (!gameEnded) endTheMatch("TIME UP!");
+        socket.on("game-ended", (data) => {
+            if (gameEnded) return;
+            if (data && data.reason === "opponent_left") {
+                endTheMatch("Opponent left. You win!");
+            } else {
+                endTheMatch("TIME UP!");
+            }
         });
     }
 
@@ -577,13 +591,13 @@ const svgs = {
             }
         }
 
-        function update() {
+        function update(dt) {
             if (gameEnded) return;
             if (!isAlive) return;
 
-            if (shakeTime > 0) shakeTime--;
+            if (shakeTime > 0) shakeTime -= dt;
             if (player.ammo <= 0 && !player.isReloading) window.gameInstance.reloadWeapon();
-            if (player.isReloading) { player.reloadTimer--; if (player.reloadTimer <= 0) { player.isReloading = false; player.ammo = getCurrentWeapon().maxAmmo; } }
+            if (player.isReloading) { player.reloadTimer -= dt; if (player.reloadTimer <= 0) { player.isReloading = false; player.ammo = getCurrentWeapon().maxAmmo; } }
             player.inBush = false; for (let b of bushes) { if (Math.hypot(player.x - b.x, player.y - b.y) < b.r) { player.inBush = true; break; } }
             if (shootAnalogActive && (Math.abs(shootVector.x) > 0.1 || Math.abs(shootVector.y) > 0.1)) player.aimAngle = Math.atan2(shootVector.y, shootVector.x);
             else if (moveAnalogActive && (Math.abs(moveVector.x) > 0.1 || Math.abs(moveVector.y) > 0.1)) player.aimAngle = Math.atan2(moveVector.y, moveVector.x);
@@ -594,15 +608,15 @@ const svgs = {
             else { if (keys.a) moveX -= 1; if (keys.d) moveX += 1; if (keys.w) moveY -= 1; if (keys.s) moveY += 1; if (moveX !== 0 || moveY !== 0) { const len = Math.hypot(moveX, moveY); moveX = (moveX / len) * player.speed; moveY = (moveY / len) * player.speed; } }
 
             player.vx = moveX; player.vy = moveY;
-            player.x = Math.max(player.radius, Math.min(MAP_W - player.radius, player.x + moveX)); player.y = Math.max(player.radius, Math.min(MAP_H - player.radius, player.y + moveY));
+            player.x = Math.max(player.radius, Math.min(MAP_W - player.radius, player.x + moveX * dt)); player.y = Math.max(player.radius, Math.min(MAP_H - player.radius, player.y + moveY * dt));
             C.resolveWallCollisions(player, walls);
             camera.x += (player.x - camera.x) * 0.1; camera.y += (player.y - camera.y) * 0.1;
-            if (player.invincible) { player.invincibleTimer--; if (player.invincibleTimer <= 0) player.invincible = false; }
-            if (player.shootTimer > 0) player.shootTimer--;
+            if (player.invincible) { player.invincibleTimer -= dt; if (player.invincibleTimer <= 0) player.invincible = false; }
+            if (player.shootTimer > 0) player.shootTimer -= dt;
             if (shootAnalogActive && (Math.abs(shootVector.x) > 0.25 || Math.abs(shootVector.y) > 0.25)) shootBullet();
 
             for (let i = bullets.length - 1; i >= 0; i--) {
-                const b = bullets[i]; b.x += b.vx; b.y += b.vy; b.life--;
+                const b = bullets[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
                 let hitWall = false; for (let w of walls) { if (C.rectCollide(b.x, b.y, b.radius, w)) { hitWall = true; break; } }
                 if (hitWall || b.life <= 0) { bullets.splice(i, 1); continue; }
 
@@ -694,7 +708,7 @@ const svgs = {
             bullets.forEach(b => { ctx.strokeStyle = b.color; ctx.lineWidth = b.radius; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(b.x - b.vx * 1.5, b.y - b.vy * 1.5); ctx.lineTo(b.x, b.y); ctx.stroke(); });
 
             for (const [sid, rp] of remotePlayers) {
-                if (!rp.alive) continue;
+                if (!rp.alive || rp.disconnected) continue;
                 C.drawStickman(ctx, rp.x, rp.y, rp.angle || 0, { isPlayer: false, weaponType: 'pistol', inBush: false });
                 ctx.save();
                 ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
@@ -711,8 +725,12 @@ const svgs = {
             ctx.restore();
         }
 
-        function gameLoop() {
-            try { update(); draw(); } catch(e) { console.error("Loop error:", e); }
+        let _lastFrameTime = performance.now();
+        function gameLoop(now) {
+            const rawDt = (now - _lastFrameTime) / 16.67;
+            const dt = Math.min(Math.max(rawDt, 0.2), 3);
+            _lastFrameTime = now;
+            try { update(dt); draw(); } catch(e) { console.error("Loop error:", e); }
             requestAnimationFrame(gameLoop);
         }
 
