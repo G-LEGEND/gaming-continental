@@ -140,24 +140,24 @@
       <div id="stakePreview" style="background: rgba(250, 204, 21, 0.1); border: 2px solid #facc15; border-radius: 12px; padding: 14px; margin-bottom: 14px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
           <span style="color: #94a3b8; font-size: 13px;">STAKE</span>
-          <span style="color: #facc15; font-weight: 900; font-size: 20px;">₦<span id="previewStake">500</span></span>
+          <span style="color: #facc15; font-weight: 900; font-size: 20px;">NGN <span id="previewStake">500</span></span>
         </div>
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
           <span style="color: #94a3b8; font-size: 13px;">ODDS</span>
-          <span style="color: #fff; font-weight: 700;">1.20x</span>
+          <span id="previewOdds" style="color: #fff; font-weight: 700;">1.20x</span>
         </div>
         <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid rgba(250, 204, 21, 0.3);">
           <span style="color: #94a3b8; font-size: 13px;">POTENTIAL WIN</span>
-          <span style="color: #22c55e; font-weight: 900; font-size: 22px;">₦<span id="previewWin">600</span></span>
+          <span style="color: #22c55e; font-weight: 900; font-size: 22px;">NGN <span id="previewWin">600</span></span>
         </div>
       </div>
 
       <!-- ✅ Rules / Instructions -->
       <div style="background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.4); border-radius: 10px; padding: 12px; margin-bottom: 14px; font-size: 13px; color: #cbd5e1; line-height: 1.6;">
-        <div style="color: #60a5fa; font-weight: 700; margin-bottom: 6px;">📋 HOW TO WIN</div>
-        <div>✓ Kill <strong>10 bots</strong> before time runs out</div>
+        <div style="color: #60a5fa; font-weight: 700; margin-bottom: 6px;">HOW TO WIN</div>
+        <div>✓ Kill <strong><span id="previewKills">10</span> bots</strong> within <strong><span id="previewTime">1 minute</span></strong></div>
         <div>✓ <strong>Stay alive</strong> until the timer ends</div>
-        <div style="margin-top: 6px; color: #ef4444;">✗ If you die OR fail to hit 10 kills → you lose your stake</div>
+        <div style="margin-top: 6px; color: #ef4444;">✗ If you die OR fail to hit the kill target, you lose your stake</div>
       </div>
 
       <button class="btn btn-yellow" onclick="startBotGame()">Enter The Arena</button>
@@ -363,16 +363,13 @@
     const oddsTable = { 1: 1.2, 2: 2.0, 3: 3.0, 4: 5.0, 5: 7.0, 6: 9.0, 7: 12.0, 8: 15.0, 9: 20.0, 10: 25.0 };
     const odds = oddsTable[selectedBotTime] || 1.2;
     const win = stake * odds;
-    document.getElementById("previewStake").textContent = stake.toLocaleString();
-    document.getElementById("previewWin").textContent = win.toLocaleString(undefined, { maximumFractionDigits: 0 });
+    const requiredKills = selectedBotTime * 10;
 
-    // Update the "HOW TO WIN" text with the chosen time
-    const howTo = document.querySelector("#stakePreview")?.nextElementSibling;
-    if (howTo) {
-      const timeText = selectedBotTime === 1 ? "1 minute" : `${selectedBotTime} minutes`;
-      const desc = howTo.querySelector("div:nth-child(3)");
-      if (desc) desc.innerHTML = `✓ Kill <strong>10 bots</strong> within ${timeText}`;
-    }
+    document.getElementById("previewStake").textContent = stake.toLocaleString();
+    document.getElementById("previewOdds").textContent = odds.toFixed(2) + "x";
+    document.getElementById("previewWin").textContent = win.toLocaleString(undefined, { maximumFractionDigits: 0 });
+    document.getElementById("previewKills").textContent = requiredKills;
+    document.getElementById("previewTime").textContent = selectedBotTime === 1 ? "1 minute" : (selectedBotTime + " minutes");
   }
 
   async function startBotGame() {

@@ -414,11 +414,29 @@
             }
 
             const myPayout = (data.payouts || []).find(x => String(x.userId) === String(userId));
+
             if (myPayout) {
-                payoutEl.innerText = `You won ₦${Number(myPayout.amount).toFixed(2)}! (${myPayout.position})`;
-                payoutEl.style.color = "#22c55e";
+                const amt = Number(myPayout.amount).toFixed(2);
+                if (myPayout.position === "tie_refund") {
+                    payoutEl.innerText = `Draw — You got your stake back: ₦${amt}`;
+                    payoutEl.style.color = "#f1c40f";
+                } else if (myPayout.position === "winner") {
+                    payoutEl.innerText = `Your team won! You earned ₦${amt}`;
+                    payoutEl.style.color = "#22c55e";
+                } else if (myPayout.position === "1st") {
+                    payoutEl.innerText = `You won ₦${amt}! (1st Place)`;
+                    payoutEl.style.color = "#22c55e";
+                } else if (myPayout.position === "2nd") {
+                    payoutEl.innerText = `You placed 2nd — ₦${amt}`;
+                    payoutEl.style.color = "#22c55e";
+                } else if (myPayout.position === "3rd") {
+                    payoutEl.innerText = `You placed 3rd — ₦${amt}`;
+                    payoutEl.style.color = "#22c55e";
+                } else {
+                    payoutEl.innerText = `Payout: ₦${amt}`;
+                    payoutEl.style.color = "#22c55e";
+                }
             } else {
-                // ✅ Friendly loss message per mode
                 const teamSize = currentRoomData?.teamSize;
                 let lossMsg = "You lost this round.";
                 if (teamSize > 1) lossMsg = "Your team lost this round.";

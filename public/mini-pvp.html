@@ -392,7 +392,7 @@
         if (el) el.classList.add("hidden");
     }
 
-    async function endTheMatch(reason) {
+        async function endTheMatch(reason) {
         if (gameEnded) return;
         gameEnded = true;
         document.getElementById("gameOverScreen").classList.remove("hidden");
@@ -404,9 +404,36 @@
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({})
             });
-            const data = await res.json();
+            let data = await res.json();
             const payoutEl = document.getElementById("gameOverPayout");
             const boardEl = document.getElementById("gameOverLeaderboard");
+
+            if (!res.ok || (data.error && data.error.includes("settled"))) {
+                const roomRes = await fetch(`${API_BASE}/mini/room/${roomCode}`);
+                const roomData = await roomRes.json();
+                if (roomData && roomData.room) {
+                    const room = roomData.room;
+                    const houseFee = room.totalPot * 0.10;
+                    const prizePool = room.totalPot - houseFee;
+                    const payouts = [];
+                    if (room.winningTeam === 0) {
+                        room.players.forEach(p => {
+                            if (!p.isBot) payouts.push({ userId: p.userId, amount: room.stake, position: "tie_refund" });
+                        });
+                    } else {
+                        room.players.forEach(p => {
+                            if (!p.isBot && p.team === room.winningTeam) {
+                                payouts.push({ userId: p.userId, amount: prizePool / (room.teamSize || 1), position: "winner" });
+                            }
+                        });
+                    }
+                    const leaderboard = room.players
+                        .filter(p => !p.isBot)
+                        .sort((a, b) => (b.kills || 0) - (a.kills || 0))
+                        .map(p => ({ username: p.username, team: p.team, kills: p.kills || 0 }));
+                    data = { payouts, leaderboard };
+                }
+            }
 
             if (data.leaderboard) {
                 boardEl.innerHTML = data.leaderboard.map((p, i) =>
@@ -416,10 +443,27 @@
 
             const myPayout = (data.payouts || []).find(x => String(x.userId) === String(userId));
             if (myPayout) {
-                payoutEl.innerText = `You won ₦${Number(myPayout.amount).toFixed(2)}! (${myPayout.position})`;
-                payoutEl.style.color = "#22c55e";
+                const amt = Number(myPayout.amount).toFixed(2);
+                if (myPayout.position === "tie_refund") {
+                    payoutEl.innerText = `Draw — You got your stake back: ₦${amt}`;
+                    payoutEl.style.color = "#f1c40f";
+                } else if (myPayout.position === "winner") {
+                    payoutEl.innerText = `Your team won! You earned ₦${amt}`;
+                    payoutEl.style.color = "#22c55e";
+                } else if (myPayout.position === "1st") {
+                    payoutEl.innerText = `You won ₦${amt}! (1st Place)`;
+                    payoutEl.style.color = "#22c55e";
+                } else if (myPayout.position === "2nd") {
+                    payoutEl.innerText = `You placed 2nd — ₦${amt}`;
+                    payoutEl.style.color = "#22c55e";
+                } else if (myPayout.position === "3rd") {
+                    payoutEl.innerText = `You placed 3rd — ₦${amt}`;
+                    payoutEl.style.color = "#22c55e";
+                } else {
+                    payoutEl.innerText = `Payout: ₦${amt}`;
+                    payoutEl.style.color = "#22c55e";
+                }
             } else {
-                // ✅ Friendly loss message per mode
                 const teamSize = currentRoomData?.teamSize;
                 let lossMsg = "You lost this round.";
                 if (teamSize > 1) lossMsg = "Your team lost this round.";
@@ -428,6 +472,7 @@
                 payoutEl.style.color = "#ef4444";
             }
         } catch(e) {
+            console.log("Settle error:", e);
             document.getElementById("gameOverPayout").innerText = "Error settling.";
         }
     }
@@ -750,6 +795,18 @@ const svgs = {
         resize(); resetGame(); gameLoop();
         document.body.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
     })();
+
+    // ============================================================
+    // ✅ Warn before leaving an active match
+    // ============================================================
+    window.addEventListener("beforeunload", function (e) {
+        // Only warn if the game is currently playing
+        if (!gameEnded && typeof isAlive !== "undefined" && isAlive) {
+            e.preventDefault();
+            e.returnValue = "";
+            return "";
+        }
+    });
 </script>
 </body>
 </html>
