@@ -191,10 +191,19 @@ router.post("/end/:roomCode", async (req, res) => {
         return res.json({ message: "No player", payouts: [] });
       }
 
-      const timeUp = room.endsAt && Date.now() >= new Date(room.endsAt).getTime();
+      // ✅ 5-second buffer for clock drift between client and server
+      const timeUp = room.endsAt && Date.now() >= new Date(room.endsAt).getTime() - 5000;
       const killsRequired = requiredKills(room.timeLimit);
       const stillAlive = player.isAlive !== false;  // default true, only /die flips it
+      console.log("=== SOLO DEBUG ===");
+      console.log("endsAt:", room.endsAt);
+      console.log("Now:", new Date());
+      console.log("TimeUp:", timeUp);
+      console.log("stillAlive:", stillAlive);
+      console.log("kills:", player.kills, "required:", killsRequired);
       won = timeUp && stillAlive && (player.kills || 0) >= killsRequired;
+      console.log("won:", won);
+      console.log("=== END DEBUG ===");
 
       if (won) {
         const winAmount = Number(room.stake) * Number(room.odds);

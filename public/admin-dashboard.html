@@ -359,6 +359,14 @@
         </div>
         Users
       </button>
+      <button class="admin-btn" onclick="goPage('admin-support.html')" style="position: relative;">
+        <div class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </div>
+        Support
+        <span id="supportBadge" style="display:none; position: absolute; top: 6px; right: 6px; background: #ef4444; color: white; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 8px;">0</span>
+      </button>
+
       <button class="admin-btn" onclick="goPage('admin-bet.html')">
         <div class="nav-icon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/></svg>
@@ -626,7 +634,39 @@
       if (!checkAdminAuth()) return;
       updateAdminInfo();
       loadUsers();
+      loadSupportBadge();
+      // Refresh badge every 30s
+      setInterval(loadSupportBadge, 30000);
     });
+
+    async function loadSupportBadge() {
+      try {
+        const adminEmail = localStorage.getItem("adminEmail");
+        if (!adminEmail) return;
+        const res = await fetch(`${API_BASE}/support/admin/all`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: adminEmail })
+        });
+        if (!res.ok) return;
+        const tickets = await res.json();
+        let unread = 0;
+        tickets.forEach(t => {
+          if (t.status === "open") {
+            unread += t.messages.filter(m => m.sender === "user" && !m.readByAdmin).length;
+          }
+        });
+        const badge = document.getElementById("supportBadge");
+        if (badge) {
+          if (unread > 0) {
+            badge.textContent = unread > 99 ? "99+" : unread;
+            badge.style.display = "inline-block";
+          } else {
+            badge.style.display = "none";
+          }
+        }
+      } catch (e) {}
+    }
 </script>
 
 </body>

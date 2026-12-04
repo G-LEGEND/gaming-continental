@@ -246,6 +246,7 @@ const livestreamRoutes = require("./routes/livestream");
 const withdrawRoutes = require("./routes/withdraw");
 const gameRoutes = require("./routes/game");
 const miniRoutes = require("./routes/mini");
+const supportRoutes = require("./routes/support");
 const paystackRoutes = require("./routes/paystack"); // ✅ ADDED PAYSTACK
 
 app.use("/auth", authRoutes);
@@ -259,6 +260,7 @@ app.use("/livestream", livestreamRoutes);
 app.use("/withdraw", withdrawRoutes);
 app.use("/game", gameRoutes);
 app.use("/paystack", paystackRoutes);
+app.use("/support", supportRoutes);
 app.use("/mini", miniRoutes);
 
 app.use("/admin/livestream", livestreamRoutes);
@@ -438,6 +440,21 @@ const io = new Server(server, {
 // Attach Socket.IO game server
 const { attachGameSocket } = require("./sockets/gameSocket");
 attachGameSocket(io);
+
+// ✅ Attach io to app so routes can emit socket events
+app.set("io", io);
+
+// ✅ Support chat rooms — admins + users
+io.on("connection", (socket) => {
+  socket.on("register-admin", () => {
+    socket.join("admin-room");
+  });
+  socket.on("register-user", (data) => {
+    if (data && data.userId) {
+      socket.join("user-" + data.userId);
+    }
+  });
+});
 
 server.listen(PORT, () =>
   console.log(`🚀 Gaming Continental running on port ${PORT}`)
