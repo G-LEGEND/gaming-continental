@@ -21,7 +21,7 @@ function requiredKills(timeLimit) {
 // 1. CREATE ROOM
 router.post("/create", async (req, res) => {
   try {
-    const { userId, mode, teamSize, stake, timeLimit, mapId } = req.body;
+    const { userId, mode, teamSize, stake, timeLimit, mapId, maxPlayers } = req.body;
 
     if (!userId || !mode || !stake || !timeLimit) return res.status(400).json({ error: "Missing fields" });
     if (stake < 100 || stake > 10000) return res.status(400).json({ error: "Stake must be ₦100 - ₦10,000" });
@@ -37,6 +37,7 @@ router.post("/create", async (req, res) => {
     const roomCode = generateCode();
     const room = await MiniRoom.create({
       roomCode, hostId: userId, mode, teamSize, stake, timeLimit,
+      maxPlayers: Number(maxPlayers) || (teamSize === 0 ? 14 : (teamSize * 2)),
       mapId: mapId === 0 ? (Math.floor(Math.random() * 5) + 1) : Math.min(5, Math.max(1, Number(mapId) || 1)),
       totalPot: stake,
       odds: mode === "solo_vs_bot" ? (BOT_ODDS[timeLimit] || 1.2) : 1,
@@ -60,7 +61,7 @@ router.post("/join", async (req, res) => {
     if (room.mode === "solo_vs_bot") return res.status(400).json({ error: "Cannot join a solo bot game" });
     if (user.balance < room.stake) return res.status(400).json({ error: "Insufficient balance" });
 
-    const maxPlayers = room.teamSize === 0 ? 14 : (room.teamSize * 2);
+    const maxPlayers = room.maxPlayers || (room.teamSize === 0 ? 14 : (room.teamSize * 2));
     if (room.players.length >= maxPlayers) return res.status(400).json({ error: "Room is full" });
 
     user.balance -= room.stake;

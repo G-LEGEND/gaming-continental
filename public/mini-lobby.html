@@ -68,7 +68,13 @@
           <div class="mode-opt active" data-mode="pvp" data-team="1">1v1 Duel</div>
           <div class="mode-opt" data-mode="pvp" data-team="2">2v2 Team</div>
           <div class="mode-opt" data-mode="pvp" data-team="3">3v3 Team</div>
-          <div class="mode-opt" data-mode="pvp" data-team="0">FFA (14 Players)</div>
+          <div class="mode-opt" data-mode="pvp" data-team="0" data-maxplayers="3">FFA (3 Players)</div>
+          <div class="mode-opt" data-mode="pvp" data-team="0" data-maxplayers="4">FFA (4 Players)</div>
+          <div class="mode-opt" data-mode="pvp" data-team="0" data-maxplayers="5">FFA (5 Players)</div>
+          <div class="mode-opt" data-mode="pvp" data-team="0" data-maxplayers="6">FFA (6 Players)</div>
+          <div class="mode-opt" data-mode="pvp" data-team="0" data-maxplayers="7">FFA (7 Players)</div>
+          <div class="mode-opt" data-mode="pvp" data-team="0" data-maxplayers="8">FFA (8 Players)</div>
+          <div class="mode-opt" data-mode="pvp" data-team="0" data-maxplayers="14">FFA (14 Players)</div>
         </div>
       </div>
       <div class="form-group">
@@ -201,12 +207,15 @@
 
   let selectedHostMode = "pvp";
   let selectedHostTeam = 1;
+  let selectedMaxPlayers = 2;
   document.querySelectorAll("#hostModes .mode-opt").forEach(el => {
     el.addEventListener("click", () => {
       document.querySelectorAll("#hostModes .mode-opt").forEach(o => o.classList.remove("active"));
       el.classList.add("active");
       selectedHostMode = el.dataset.mode;
-      selectedHostTeam = parseInt(el.dataset.team);
+      selectedHostTeam = parseInt(el.dataset.team) || 0;
+      selectedMaxPlayers = parseInt(el.dataset.maxplayers) || (selectedHostTeam === 0 ? 14 : (selectedHostTeam * 2));
+      console.log("Mode:", selectedHostMode, "teamSize:", selectedHostTeam, "maxPlayers:", selectedMaxPlayers);
     });
   });
 
@@ -259,7 +268,12 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          userId, mode: selectedHostMode, teamSize: selectedHostTeam, stake, timeLimit, mapId
+          userId,
+          mode: selectedHostMode,
+          teamSize: selectedHostTeam,
+          stake,
+          timeLimit,
+          maxPlayers: selectedMaxPlayers
         })
       });
       const data = await res.json();
@@ -286,7 +300,7 @@
       if (res.ok) {
         currentRoom = data.room;
         updatePlayerList(currentRoom.players);
-        let maxPlayers = currentRoom.teamSize === 0 ? 14 : currentRoom.teamSize * 2;
+        let maxPlayers = currentRoom.maxPlayers || (currentRoom.teamSize === 0 ? 14 : currentRoom.teamSize * 2);
         if (currentRoom.players.length >= maxPlayers) {
           document.getElementById("startGameBtn").classList.remove("hidden");
           clearInterval(pollInterval);
@@ -298,9 +312,11 @@
   function updatePlayerList(players) {
     const list = document.getElementById("displayPlayerList");
     list.innerHTML = "";
-    let maxPlayers = 2;
-    if (currentRoom.teamSize === 0) maxPlayers = 14;
-    else maxPlayers = currentRoom.teamSize * 2;
+    let maxPlayers = currentRoom.maxPlayers || 2;
+    if (!currentRoom.maxPlayers) {
+      if (currentRoom.teamSize === 0) maxPlayers = 14;
+      else maxPlayers = currentRoom.teamSize * 2;
+    }
     document.getElementById("playerCount").textContent = `${players.length} / ${maxPlayers} Players Joined`;
     players.forEach(p => {
       list.innerHTML += `<div class="player-item"><span>${p.username}</span> <span style="color:#22c55e;">Ready</span></div>`;

@@ -5,6 +5,7 @@ const MiniRoomSchema = new mongoose.Schema({
   hostId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
   mode: { type: String, enum: ["pvp", "solo_vs_bot"], required: true },
   teamSize: { type: Number, default: 1 },
+  maxPlayers: { type: Number, default: 2 },
 
   players: [{
     userId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
