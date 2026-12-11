@@ -25,6 +25,10 @@
         transition: transform .2s;
       }
       #sw-btn:active { transform: scale(.92); }
+      @keyframes pulse-notify {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.15); box-shadow: 0 0 20px rgba(239,68,68,.8); }
+      }
       #sw-badge {
         position: fixed; bottom: 138px; right: 14px;
         background: #ef4444; color: #fff;
@@ -107,6 +111,13 @@
       #sw-send:disabled { opacity: .5; cursor: not-allowed; }
     </style>
 
+    <div id="sw-toast" onclick="if(window._supportWidgetOpen){window._supportWidgetOpen();}" style="position: fixed; top: 20px; right: 20px; background: linear-gradient(135deg, #4f46e5, #7c3aed); color: white; padding: 14px 20px; border-radius: 12px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.4); z-index: 10000; transform: translateX(400px); transition: transform .3s ease; max-width: 300px; display: none; cursor: pointer;">
+      <div style="font-size: 12px; opacity: .9; margin-bottom: 4px;">💬 New message from Support</div>
+      <div id="sw-toast-text" style="font-size: 13px; font-weight: 500;"></div>
+    </div>
+      💬 New support message
+    </div>
+
     <button id="sw-btn" title="Support">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
@@ -152,24 +163,34 @@
     socket = window.io(window.location.origin);
 
     socket.on("connect", () => {
+      console.log("[widget] support socket connected");
       socket.emit("register-user", { userId });
     });
 
+    socket.on("disconnect", () => {
+      console.log("[widget] support socket disconnected");
+    });
+
     socket.on("support:new-message", (data) => {
-      if (currentTicket && String(data.ticketId) === String(currentTicket._id)) {
-        // Append to open chat
+      console.log("[widget] new message received:", data);
+      
+      if (panelOpen) {
+        // Panel is open — append instantly, no need for refresh
         addMessageToUI(data.message);
-        if (!panelOpen) {
-          unread++;
-          updateBadge();
-        }
-      } else if (!panelOpen) {
+        // Mark read on server
+        fetch(API_BASE + "/support/my-ticket/" + userId).catch(() => {});
+        // Play notification sound
+        playNotificationSound();
+      } else {
+        // Panel is closed — show badge + play sound
         unread++;
         updateBadge();
-      }
-      // Mark read if panel is open
-      if (panelOpen) {
-        fetch(API_BASE + "/support/my-ticket/" + userId);
+        playNotificationSound();
+        
+        showToastAlert((data.message && data.message.text) ? data.message.text.substring(0, 60) : "New message from support");
+        // Show alert on the button
+        btn.style.animation = "none";
+        setTimeout(() => { btn.style.animation = "pulse-notify 0.5s ease-in-out 3"; }, 10);
       }
     });
 
@@ -184,11 +205,42 @@
   // ---------- UI helpers ----------
   function updateBadge() {
     if (unread > 0) {
-      badge.textContent = unread > 9 ? "9+" : unread;
+      badge.textContent = unread > 99 ? "99+" : unread;
       badge.style.display = "flex";
     } else {
       badge.style.display = "none";
     }
+  }
+
+  // ✅ Play a short notification sound (generated in-browser, no file needed)
+  function showToastAlert(text) {
+    const toast = document.getElementById("sw-toast");
+    const textEl = document.getElementById("sw-toast-text");
+    if (!toast) return;
+    if (textEl) textEl.textContent = text || "You have a new reply";
+    toast.style.display = "block";
+    setTimeout(() => { toast.style.transform = "translateX(0)"; }, 10);
+    clearTimeout(window._swToastTimer);
+    window._swToastTimer = setTimeout(() => {
+      toast.style.transform = "translateX(400px)";
+      setTimeout(() => { toast.style.display = "none"; }, 300);
+    }, 4000);
+  }
+
+  function playNotificationSound() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.value = 880;
+      osc.type = "sine";
+      gain.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.3);
+    } catch (e) {}
   }
 
   function updateStatusUI() {

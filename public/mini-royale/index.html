@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Mini Militia - Web Clone (Doodle Combat)</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0b1a2f">
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+  <div id="minimapContainer">
+    <canvas id="minimapCanvas" width="180" height="105"></canvas>
+  </div>
+  <button id="hudCopyRoomBtn" class="hud-btn">📋 COPY ROOM LINK</button>
+  <button id="hudAudioBtn" class="hud-btn" style="top: 140px !important; right: 10px !important; font-size: 10px !important; padding: 4px 8px !important;">🔊 SFX: ON</button>
+
+  <!-- MAIN MENU OVERLAY -->
+  <div id="menuOverlay">
+    <div class="menu-card">
+      <h1 class="menu-title">Mini Militia</h1>
+      <div class="menu-subtitle">Multiplayer Doodle Combat</div>
+
+      <div class="profile-section">
+        <div class="profile-field" style="flex: 1.2;">
+          <label>Soldier Nickname</label>
+          <input type="text" id="playerNameInput" class="text-input" value="Sgt. Doodle" maxlength="15" readonly style="background: rgba(0,0,0,0.3); color: #aaa; cursor: not-allowed; border-color: #444;">
+          <div id="playerBalance" style="font-size: 13px; color: #facc15; margin-top: 8px; font-weight: bold; font-family: monospace;">Balance: Loading...</div>
+        </div>
+        <div class="profile-field">
+          <label>Camo Skin</label>
+          <div class="camo-picker" id="camoPicker">
+            <div class="camo-dot selected" data-color="#3f5938" style="background: #3f5938;" title="Olive Green"></div>
+            <div class="camo-dot" data-color="#8c7853" style="background: #8c7853;" title="Desert Tan"></div>
+            <div class="camo-dot" data-color="#4a5568" style="background: #4a5568;" title="Urban Grey"></div>
+            <div class="camo-dot" data-color="#7d3838" style="background: #7d3838;" title="Rebel Crimson"></div>
+            <div class="camo-dot" data-color="#2b4c7e" style="background: #2b4c7e;" title="Navy Commando"></div>
+            <div class="camo-dot" data-color="#557a2b" style="background: #557a2b;" title="Toxic Lime"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tabs-nav">
+        <button class="tab-btn active" data-tab="tabSingle">🎯 Training</button>
+        <button class="tab-btn" data-tab="tabCreate">⚡ Create Room</button>
+        <button class="tab-btn" data-tab="tabJoin">🔗 Join Room</button>
+      </div>
+
+      <div class="tab-panel active" id="tabSingle">
+        <div class="form-group">
+          <label>Select Map</label>
+          <select id="trainingMapSelect" class="select-input">
+            <option value="1" selected>🏞️ Training Grounds</option>
+            <option value="2">🏙️ Urban Jungle</option>
+            <option value="3">🎄 Christmas Arena</option>
+            <option value="4">🌋 Volcanic Forge</option>
+            <option value="5">🏜️ Desert Ruins</option>
+            <option value="6">🚀 Space Station</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="toggle-item">
+            <input type="checkbox" id="singleUnlimitedBoost">
+            <span>Enable <span class="badge-unlimited">⚡ Unlimited Boost / Infinite Nitro</span></span>
+          </label>
+        </div>
+        <button id="btnDeploySingle" class="play-btn">DEPLOY TO COMBAT</button>
+      </div>
+
+      <div class="tab-panel" id="tabCreate">
+        <div class="form-group">
+          <label>Stake Amount (₦)</label>
+          <input type="number" id="createStakeInput" class="text-input" value="100" min="100" step="100">
+        </div>
+        <div class="form-group">
+          <label>Room Code / Name</label>
+          <div style="display: flex; gap: 8px;">
+            <input type="text" id="createRoomCodeInput" class="text-input" style="flex: 1; text-transform: uppercase;" placeholder="e.g. ALPHA">
+            <button id="btnRandomCode" class="hud-btn" style="position: static; padding: 8px 12px;">🎲 RANDOM</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Select Map</label>
+          <select id="createMapSelect" class="select-input">
+            <option value="1" selected>🏞️ Training Grounds</option>
+            <option value="2">🏙️ Urban Jungle</option>
+            <option value="3">🎄 Christmas Arena</option>
+            <option value="4">🌋 Volcanic Forge</option>
+            <option value="5">🏜️ Desert Ruins</option>
+            <option value="6">🚀 Space Station</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Match Duration</label>
+          <select id="matchDurationSelect" class="select-input">
+            <option value="1">1 Minute (Sudden Death)</option>
+            <option value="2">2 Minutes</option>
+            <option value="3">3 Minutes</option>
+            <option value="4">4 Minutes</option>
+            <option value="5">5 Minutes (Quick Action)</option>
+            <option value="10" selected>10 Minutes Gameplay</option>
+            <option value="20">20 Minutes Gameplay</option>
+            <option value="30">30 Minutes Gameplay</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="toggle-item">
+            <input type="checkbox" id="createUnlimitedBoost">
+            <span>Room Owner Choice: <span class="badge-unlimited">⚡ Unlimited Boost (Infinite Flight)</span></span>
+          </label>
+        </div>
+        <div class="form-group">
+          <label class="toggle-item">
+            <input type="checkbox" id="createEnableBots">
+            <span>Fill empty slots with Tactical AI Bots</span>
+          </label>
+        </div>
+        <button id="btnDeployCreate" class="play-btn">CREATE ROOM & DEPLOY</button>
+      </div>
+
+      <div class="tab-panel" id="tabJoin">
+        <div class="form-group">
+          <label>Enter Room Code</label>
+          <input type="text" id="joinRoomCodeInput" class="text-input" style="width: 100%; text-transform: uppercase;" placeholder="Enter room code...">
+        </div>
+        <button id="btnDeployJoin" class="play-btn secondary">JOIN MATCH & DEPLOY</button>
+      </div>
+
+      <div class="footer-note">
+        Controls: [WASD/Space] Jetpack & Move • [Mouse/Touch] 360° Aim & Shoot • [G] Grenade • [R] Reload • [Q] Swap
+      </div>
+    </div>
+  </div>
+
+  <!-- LOBBY OVERLAY -->
+  <div id="lobbyRoomOverlay" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 9999; justify-content: center; align-items: center;">
+    <div style="background: #111; border: 2px solid #52c41a; border-radius: 12px; padding: 20px; width: 90%; max-width: 400px; color: white;">
+      <h2 style="text-align: center; color: #facc15; margin-bottom: 15px;">LOBBY ROOM: <span id="lobbyRoomCode">----</span></h2>
+      <div id="lobbyPlayerList" style="margin-bottom: 20px; max-height: 200px; overflow-y: auto;"></div>
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <button id="btnLobbyReady" class="play-btn" style="background: #faad14; color: #000;">MARK AS READY</button>
+        <button id="btnLobbyStart" class="play-btn" style="background: #52c41a; display: none;">START MATCH</button>
+        <button id="btnLobbyLeave" class="play-btn secondary">LEAVE ROOM</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="gameOverModal">
+    <div class="gameover-card">
+      <h2 class="gameover-title">MATCH COMPLETED!</h2>
+      <div id="goWinnerName" class="gameover-mvp">🏆 MVP: Player</div>
+      <div class="leaderboard-list" id="goLeaderboardList"></div>
+      <div class="modal-actions">
+        <button id="goRematchBtn" class="play-btn" style="display: none;">RESTART ROUND</button>
+        <button id="goLobbyBtn" class="play-btn secondary">RETURN TO LOBBY</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/weapons.js"></script>
+  <script src="js/particles.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/multiplayer.js"></script>
+  <script src="js/game.js"></script>
+
+  <script>
+    window.game = null;
+    window.lobbyPoll = null;
+    let selectedCamo = '#3f5938';
+
+    // USER DATA LOADER
+    document.addEventListener('DOMContentLoaded', function() {
+        setTimeout(function() {
+            const currentUser = localStorage.getItem('userId');
+            const nameInput = document.getElementById('playerNameInput');
+            const balanceEl = document.getElementById('playerBalance');
+            
+            if (currentUser && nameInput && balanceEl) {
+                fetch('/auth/me?userId=' + currentUser)
+                    .then(res => res.json())
+                    .then(user => {
+                        if (user && user.nickname) {
+                            nameInput.value = user.nickname;
+                            balanceEl.innerText = 'Balance: ₦' + (user.balance || 0).toFixed(2);
+                            balanceEl.style.color = '#22c55e';
+                        }
+                    }).catch(() => {
+                        balanceEl.innerText = 'Balance: Offline';
+                        balanceEl.style.color = '#ef4444';
+                    });
+            } else if (balanceEl) {
+                balanceEl.innerText = 'Not Logged In';
+                balanceEl.style.color = '#ef4444';
+            }
+        }, 200);
+    });
+
+    // LOBBY POLLING
+    window.startLobbyPolling = function() {
+        if (window.lobbyPoll) clearInterval(window.lobbyPoll);
+        window.lobbyPoll = setInterval(async () => {
+            if (!window.currentRoomCode) return;
+            try {
+                const res = await fetch('/mini-royale/room/' + window.currentRoomCode);
+                const data = await res.json();
+                if (data.room) {
+                    if (data.room.status === 'active') {
+                        clearInterval(window.lobbyPoll);
+                        document.getElementById('lobbyRoomOverlay').style.display = 'none';
+                        document.getElementById('menuOverlay').style.display = 'none';
+                        document.getElementById('hudCopyRoomBtn').style.display = 'block';
+                        goFullscreen();
+                        
+                        const playerName = document.getElementById('playerNameInput').value.trim() || 'Player';
+                        const camoColor = document.querySelector('.camo-dot.selected').dataset.color;
+                        
+                        if (window.game && window.game.multiplayer && window.game.multiplayer.connected) {
+                            window.game.startMultiplayer(window.game.multiplayer.roomSettings, { name: playerName, camoColor: camoColor });
+                        } else {
+                            window.game = new MiniMilitiaGame();
+                            window.game.multiplayer.joinRoom({
+                                roomCode: window.currentRoomCode,
+                                playerName: playerName,
+                                camoColor: camoColor,
+                                userId: localStorage.getItem('userId')
+                            }, (success, wsData) => {
+                                if (success) window.game.startMultiplayer(wsData, { name: playerName, camoColor: camoColor });
+                            });
+                        }
+                        return;
+                    }
+
+                    const list = document.getElementById('lobbyPlayerList');
+                    const codeEl = document.getElementById('lobbyRoomCode');
+                    const startBtn = document.getElementById('btnLobbyStart');
+                    if (codeEl) codeEl.textContent = data.room.roomCode;
+                    if (list) {
+                        let html = '';
+                        data.room.players.forEach(p => {
+                            const isMe = String(p.userId) === String(localStorage.getItem('userId'));
+                            html += `<div style="display:flex; justify-content:space-between; padding: 8px; background: ${isMe ? '#333' : '#222'}; margin-bottom: 5px; border-radius: 5px;"><span>${p.ready ? '✅' : '⏳'} ${p.username} ${isMe ? '(You)' : ''}</span><span style="color: ${p.ready ? '#22c55e' : '#f59e0b'}">${p.ready ? 'READY' : 'WAITING'}</span></div>`;
+                        });
+                        list.innerHTML = html;
+                    }
+                    if (startBtn) {
+                        const isHost = String(data.room.hostId) === String(localStorage.getItem('userId'));
+                        const allReady = data.room.players.every(p => p.ready);
+                        if (isHost) {
+                            startBtn.style.display = 'block';
+                            startBtn.disabled = !allReady;
+                            startBtn.innerText = allReady ? 'START MATCH' : 'WAITING FOR PLAYERS...';
+                        } else {
+                            startBtn.style.display = 'none';
+                        }
+                    }
+                }
+            } catch(e) {}
+        }, 2000);
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        setTimeout(() => {
+            const menuOverlay = document.getElementById('menuOverlay');
+            const nameInput = document.getElementById('playerNameInput');
+            const camoDots = document.querySelectorAll('.camo-dot');
+            const tabBtns = document.querySelectorAll('.tab-btn');
+            const tabPanels = document.querySelectorAll('.tab-panel');
+
+            const btnDeploySingle = document.getElementById('btnDeploySingle');
+            const singleUnlimitedBoost = document.getElementById('singleUnlimitedBoost');
+
+            const btnDeployCreate = document.getElementById('btnDeployCreate');
+            const createRoomCodeInput = document.getElementById('createRoomCodeInput');
+            const matchDurationSelect = document.getElementById('matchDurationSelect');
+            const createEnableBots = document.getElementById('createEnableBots');
+            const btnRandomCode = document.getElementById('btnRandomCode');
+
+            const btnDeployJoin = document.getElementById('btnDeployJoin');
+            const joinRoomCodeInput = document.getElementById('joinRoomCodeInput');
+
+            const btnLobbyReady = document.getElementById('btnLobbyReady');
+            const btnLobbyStart = document.getElementById('btnLobbyStart');
+            const btnLobbyLeave = document.getElementById('btnLobbyLeave');
+
+            const hudCopyRoomBtn = document.getElementById('hudCopyRoomBtn');
+            const hudAudioBtn = document.getElementById('hudAudioBtn');
+            const goLobbyBtn = document.getElementById('goLobbyBtn');
+
+            const savedName = localStorage.getItem('mm_player_name');
+            if (savedName) nameInput.value = savedName;
+            nameInput.addEventListener('change', () => { localStorage.setItem('mm_player_name', nameInput.value.trim()); });
+
+            const generateRandomCode = () => {
+                const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+                let code = '';
+                for (let i = 0; i < 5; i++) code += letters.charAt(Math.floor(Math.random() * letters.length));
+                return code;
+            };
+
+            createRoomCodeInput.value = generateRandomCode();
+            btnRandomCode.addEventListener('click', () => { createRoomCodeInput.value = generateRandomCode(); });
+
+            camoDots.forEach(dot => {
+                dot.addEventListener('click', () => {
+                    camoDots.forEach(d => d.classList.remove('selected'));
+                    dot.classList.add('selected');
+                    selectedCamo = dot.dataset.color;
+                });
+            });
+
+            tabBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    tabBtns.forEach(b => b.classList.remove('active'));
+                    tabPanels.forEach(p => p.classList.remove('active'));
+                    btn.classList.add('active');
+                    const panel = document.getElementById(btn.dataset.tab);
+                    if (panel) panel.classList.add('active');
+                });
+            });
+
+            hudAudioBtn.addEventListener('click', () => {
+                const isMuted = window.soundEngine.toggleMute();
+                hudAudioBtn.innerText = isMuted ? '🔇 SFX: OFF' : '🔊 SFX: ON';
+            });
+
+            hudCopyRoomBtn.addEventListener('click', () => {
+                if (!window.currentRoomCode) return;
+                const link = `${window.location.origin}${window.location.pathname}?room=${window.currentRoomCode}`;
+                navigator.clipboard.writeText(link).then(() => {
+                    hudCopyRoomBtn.innerText = '✅ LINK COPIED!';
+                    setTimeout(() => { hudCopyRoomBtn.innerText = '📋 COPY ROOM LINK'; }, 2000);
+                });
+            });
+
+            // 1. Single Player
+            btnDeploySingle.addEventListener('click', () => {
+                const playerName = nameInput.value.trim() || 'Player';
+                const trainingMapId = parseInt(document.getElementById('trainingMapSelect').value, 10) || 1;
+                menuOverlay.style.display = 'none'; goFullscreen();
+                hudCopyRoomBtn.style.display = 'none';
+                if (!window.game) window.game = new MiniMilitiaGame();
+                window.game.map.loadMap(trainingMapId); // ✅ Load selected map
+                window.game.startSinglePlayer({ playerName: playerName, camoColor: selectedCamo, unlimitedBoost: singleUnlimitedBoost.checked });
+            });
+
+            // 2. Create Room
+            btnDeployCreate.addEventListener('click', async () => {
+                const playerName = nameInput.value.trim() || 'Host';
+                const roomCode = createRoomCodeInput.value.trim() || generateRandomCode();
+                const duration = parseInt(matchDurationSelect.value, 10) || 10;
+                const stake = parseInt(document.getElementById('createStakeInput').value, 10) || 100;
+                const enableBots = createEnableBots.checked;
+                const mapId = parseInt(document.getElementById('createMapSelect').value, 10) || 1;
+                
+                window.currentRoomCode = roomCode;
+                const currentUser = localStorage.getItem('userId');
+
+                if (!currentUser) { alert("You must be logged in to play."); return; }
+
+                btnDeployCreate.innerText = 'CREATING ROOM...';
+                btnDeployCreate.disabled = true;
+
+                try {
+                    const res = await fetch('/mini-royale/create', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ userId: currentUser, stake: stake, timeLimit: duration, mapId: mapId })
+                    });
+                    const data = await res.json();
+                    
+                    if (data.error) {
+                        alert("DB Error: " + data.error);
+                        btnDeployCreate.innerText = 'CREATE ROOM & DEPLOY';
+                        btnDeployCreate.disabled = false;
+                        return;
+                    }
+
+                    window.currentRoomCode = data.room.roomCode;
+                    
+                    window.currentMapId = mapId;
+                    if (!window.game) window.game = new MiniMilitiaGame();
+                    window.game.multiplayer.createRoom({ 
+                        roomCode: data.room.roomCode,
+                        durationMinutes: duration, 
+                        unlimitedBoost: false, 
+                        enableBots: enableBots, 
+                        playerName: playerName, 
+                        camoColor: selectedCamo,
+                        userId: currentUser,
+                        mapId: mapId
+                    }, (success, wsData) => {
+                        if (!success) { alert("Failed to connect to WebSocket server."); return; }
+                    });
+
+                    document.getElementById('lobbyRoomCode').textContent = data.room.roomCode;
+                    document.getElementById('menuOverlay').style.display = 'none';
+                    document.getElementById('lobbyRoomOverlay').style.display = 'flex';
+                    
+                    if (window.startLobbyPolling) window.startLobbyPolling();
+                    btnDeployCreate.innerText = 'CREATE ROOM & DEPLOY';
+                    btnDeployCreate.disabled = false;
+
+                } catch (err) {
+                    console.log(err);
+                    alert("Network error.");
+                    btnDeployCreate.innerText = 'CREATE ROOM & DEPLOY';
+                    btnDeployCreate.disabled = false;
+                }
+            });
+
+            // 3. Join Room
+            btnDeployJoin.addEventListener('click', async () => {
+                const playerName = nameInput.value.trim() || 'Player';
+                const roomCode = joinRoomCodeInput.value.trim().toUpperCase();
+                const currentUser = localStorage.getItem('userId');
+
+                if (!roomCode) { alert('Please enter a Room Code to join!'); return; }
+                if (!currentUser) { alert("You must be logged in to play."); return; }
+
+                window.currentRoomCode = roomCode;
+                btnDeployJoin.innerText = 'JOINING ROOM...';
+                btnDeployJoin.disabled = true;
+
+                try {
+                    const res = await fetch('/mini-royale/join', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ userId: currentUser, roomCode: roomCode })
+                    });
+                    const data = await res.json();
+
+                    if (data.error) {
+                        alert("DB Error: " + data.error);
+                        btnDeployJoin.innerText = 'JOIN MATCH & DEPLOY';
+                        btnDeployJoin.disabled = false;
+                        return;
+                    }
+
+                    if (!window.game) window.game = new MiniMilitiaGame();
+                    window.game.multiplayer.joinRoom({
+                        roomCode: roomCode,
+                        playerName: playerName,
+                        camoColor: selectedCamo,
+                        userId: currentUser
+                    }, (success, wsData) => {
+                        if (!success) { alert("Failed to connect to game server."); }
+                    });
+
+                    document.getElementById('lobbyRoomCode').textContent = data.room.roomCode;
+                    document.getElementById('menuOverlay').style.display = 'none';
+                    document.getElementById('lobbyRoomOverlay').style.display = 'flex';
+
+                    if (window.startLobbyPolling) window.startLobbyPolling();
+                    btnDeployJoin.innerText = 'JOIN MATCH & DEPLOY';
+                    btnDeployJoin.disabled = false;
+
+                } catch(err) {
+                    console.log(err);
+                    alert("Network error.");
+                    btnDeployJoin.innerText = 'JOIN MATCH & DEPLOY';
+                    btnDeployJoin.disabled = false;
+                }
+            });
+
+            // Lobby Actions
+            if (btnLobbyReady) {
+                btnLobbyReady.addEventListener('click', async () => {
+                    const user = localStorage.getItem('userId');
+                    if (!user || !window.currentRoomCode) return;
+                    await fetch('/mini-royale/ready', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: user, roomCode: window.currentRoomCode }) });
+                });
+            }
+
+            if (btnLobbyStart) {
+                btnLobbyStart.addEventListener('click', async () => {
+                    if (!window.currentRoomCode) return;
+                    
+                    // ✅ Check if all players are ready
+                    try {
+                        const checkRes = await fetch('/mini-royale/room/' + window.currentRoomCode);
+                        const checkData = await checkRes.json();
+                        if (checkData.room) {
+                            const notReady = checkData.room.players.filter(p => !p.ready);
+                            if (notReady.length > 0) {
+                                const names = notReady.map(p => p.username).join(', ');
+                                alert(`Waiting for ${names} to click READY!`);
+                                return;
+                            }
+                        }
+                    } catch(e) {
+                        console.log(e);
+                    }
+                    
+                    btnLobbyStart.innerText = 'STARTING...';
+                    await fetch('/mini-royale/start/' + window.currentRoomCode, { method: 'POST' });
+                    
+                    document.getElementById('lobbyRoomOverlay').style.display = 'none';
+                    document.getElementById('menuOverlay').style.display = 'none';
+                    document.getElementById('hudCopyRoomBtn').style.display = 'block';
+                    goFullscreen();
+                    if (window.lobbyPoll) clearInterval(window.lobbyPoll);
+
+                    const playerName = document.getElementById('playerNameInput').value.trim() || 'Host';
+                    const camoColor = document.querySelector('.camo-dot.selected').dataset.color;
+
+                    // ✅ Send start_match to reset timer
+                    if (window.game && window.game.multiplayer && window.game.multiplayer.connected) {
+                        window.game.multiplayer.send('start_match', {});
+                        window.game.startMultiplayer(window.game.multiplayer.roomSettings, { name: playerName, camoColor: camoColor });
+                    } else {
+                        alert("Error: Not connected to game server.");
+                    }
+                });
+            }
+
+            if (btnLobbyLeave) {
+                btnLobbyLeave.addEventListener('click', async () => {
+                    const user = localStorage.getItem('userId');
+                    if (!user || !window.currentRoomCode) { window.location.reload(); return; }
+                    
+                    btnLobbyLeave.innerText = 'LEAVING...';
+                    btnLobbyLeave.disabled = true;
+                    try {
+                        await fetch('/mini-royale/leave', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: user, roomCode: window.currentRoomCode }) });
+                        if (window.game && window.game.multiplayer) window.game.multiplayer.leaveRoom();
+                        window.location.reload();
+                    } catch(err) {
+                        window.location.reload();
+                    }
+                });
+            }
+
+            goLobbyBtn.addEventListener('click', () => { window.location.reload(); });
+        }, 500);
+    });
+
+    function goFullscreen() {
+        const doc = document.documentElement;
+        if (doc.requestFullscreen) doc.requestFullscreen();
+        else if (doc.webkitRequestFullscreen) doc.webkitRequestFullscreen();
+        if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+    }
+  </script>
+
+  <div id="mobile-actions" style="position: fixed; bottom: 40px; right: 10px; display: flex; flex-direction: column; gap: 10px; z-index: 9999;">
+      <button id="btnSwap" class="action-btn" style="width: 50px; height: 50px; border-radius: 50%; background: rgba(18, 28, 20, 0.8); border: 2px solid #faad14; color: #faad14; font-weight: bold; font-size: 11px; touch-action: manipulation;">Q<br><span style="font-size:10px">Swap</span></button>
+      <button id="btnReload" class="action-btn" style="width: 50px; height: 50px; border-radius: 50%; background: rgba(18, 28, 20, 0.8); border: 2px solid #faad14; color: #faad14; font-weight: bold; font-size: 11px; touch-action: manipulation;">R<br><span style="font-size:10px">Reload</span></button>
+      <button id="btnGrenade" class="action-btn" style="width: 50px; height: 50px; border-radius: 50%; background: rgba(18, 28, 20, 0.8); border: 2px solid #faad14; color: #faad14; font-weight: bold; font-size: 11px; touch-action: manipulation;">G<br><span style="font-size:10px">Bomb</span></button>
+  </div>
+</body>
+</html>

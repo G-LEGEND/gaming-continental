@@ -68,13 +68,13 @@
           <div class="mode-opt active" data-mode="pvp" data-team="1">1v1 Duel</div>
           <div class="mode-opt" data-mode="pvp" data-team="2">2v2 Team</div>
           <div class="mode-opt" data-mode="pvp" data-team="3">3v3 Team</div>
-          <div class="mode-opt disabled-ffa" onclick="showFfaMaintenance()" style="opacity: 0.5; cursor: not-allowed;">FFA (3 Players)<small style="color:#f59e0b;">Under Maintenance</small></div>
-          <div class="mode-opt disabled-ffa" onclick="showFfaMaintenance()" style="opacity: 0.5; cursor: not-allowed;">FFA (4 Players)<small style="color:#f59e0b;">Under Maintenance</small></div>
-          <div class="mode-opt disabled-ffa" onclick="showFfaMaintenance()" style="opacity: 0.5; cursor: not-allowed;">FFA (5 Players)<small style="color:#f59e0b;">Under Maintenance</small></div>
-          <div class="mode-opt disabled-ffa" onclick="showFfaMaintenance()" style="opacity: 0.5; cursor: not-allowed;">FFA (6 Players)<small style="color:#f59e0b;">Under Maintenance</small></div>
-          <div class="mode-opt disabled-ffa" onclick="showFfaMaintenance()" style="opacity: 0.5; cursor: not-allowed;">FFA (7 Players)<small style="color:#f59e0b;">Under Maintenance</small></div>
-          <div class="mode-opt disabled-ffa" onclick="showFfaMaintenance()" style="opacity: 0.5; cursor: not-allowed;">FFA (8 Players)<small style="color:#f59e0b;">Under Maintenance</small></div>
-          <div class="mode-opt disabled-ffa" onclick="showFfaMaintenance()" style="opacity: 0.5; cursor: not-allowed;">FFA (14 Players)<small style="color:#f59e0b;">Under Maintenance</small></div>
+          <div class="mode-opt" data-mode="pvp" data-team="0" data-maxplayers="3">FFA (3 Players)</div>
+          <div class="mode-opt" data-mode="pvp" data-team="0" data-maxplayers="4">FFA (4 Players)</div>
+          <div class="mode-opt" data-mode="pvp" data-team="0" data-maxplayers="5">FFA (5 Players)</div>
+          <div class="mode-opt" data-mode="pvp" data-team="0" data-maxplayers="6">FFA (6 Players)</div>
+          <div class="mode-opt" data-mode="pvp" data-team="0" data-maxplayers="7">FFA (7 Players)</div>
+          <div class="mode-opt" data-mode="pvp" data-team="0" data-maxplayers="8">FFA (8 Players)</div>
+          <div class="mode-opt" data-mode="pvp" data-team="0" data-maxplayers="14">FFA (14 Players)</div>
         </div>
       </div>
       <div class="form-group">
@@ -328,8 +328,10 @@
     try {
       const res = await fetch(`${API_BASE}/mini/start/${currentRoom.roomCode}`, { method: "POST" });
       if (res.ok) {
-        // ✅ Route by mode: team modes → mini-team.html, else mini-pvp.html
-        const page = currentRoom.teamSize > 1 ? "mini-team.html" : "mini-pvp.html";
+        // ✅ Route by mode
+        let page = "mini-pvp.html";
+        if (currentRoom.teamSize > 1) page = "mini-team.html";
+        else if (currentRoom.teamSize === 0) page = "mini-ffa.html";
         window.location.href = `/${page}?code=${currentRoom.roomCode}`;
       }
     } catch (err) {
@@ -363,8 +365,10 @@
         const d = await r.json();
         if (d.room && d.room.status === "active") {
           clearInterval(pollInterval);
-          // ✅ Route by mode: team modes → mini-team.html, else mini-pvp.html
-          const page = d.room.teamSize > 1 ? "mini-team.html" : "mini-pvp.html";
+          // ✅ Route by mode
+          let page = "mini-pvp.html";
+          if (d.room.teamSize > 1) page = "mini-team.html";
+          else if (d.room.teamSize === 0) page = "mini-ffa.html";
           window.location.href = `/${page}?code=${code}`;
         }
       }, 2000);
@@ -374,10 +378,7 @@
   }
 
   // ✅ Recompute preview when stake or time changes
-  function showFfaMaintenance() {
-    showToast("FFA mode is under maintenance. Coming back soon!");
-  }
-
+  
   function updateStakePreview() {
     const stake = Number(document.getElementById("botStake").value) || 0;
     const oddsTable = { 1: 1.2, 2: 2.0, 3: 3.0, 4: 5.0, 5: 7.0, 6: 9.0, 7: 12.0, 8: 15.0, 9: 20.0, 10: 25.0 };

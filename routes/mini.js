@@ -177,7 +177,7 @@ router.post("/end/:roomCode", async (req, res) => {
     );
     if (!room) return res.status(400).json({ error: "Game already settled or not active" });
 
-    const houseFee = room.totalPot * 0.10;
+    const houseFee = room.totalPot * 0.05; // ✅ 5% fee
     const prizePool = room.totalPot - houseFee;
     let payouts = [];
     let won = false;
@@ -262,33 +262,66 @@ router.post("/end/:roomCode", async (req, res) => {
       }
     }
 
-    // ===== PvP FFA (14 players) — 60/20/10 of prize pool =====
+    // ===== PvP FFA (3 to 14 players) =====
     else if (room.mode === "pvp" && room.teamSize === 0) {
       const sorted = room.players
         .filter(p => !p.isBot && p.userId)
         .sort((a, b) => (b.kills || 0) - (a.kills || 0));
 
+      const totalPlayers = sorted.length;
       const first = sorted[0];
       const second = sorted[1];
       const third = sorted[2];
 
-      if (first && first.userId) {
-        const amt = prizePool * 0.60;
-        await User.findByIdAndUpdate(first.userId, { $inc: { balance: amt } });
-        payouts.push({ userId: first.userId, amount: amt, position: "1st", kills: first.kills });
-      }
-      if (second && second.userId) {
-        const amt = prizePool * 0.20;
-        await User.findByIdAndUpdate(second.userId, { $inc: { balance: amt } });
-        payouts.push({ userId: second.userId, amount: amt, position: "2nd", kills: second.kills });
-      }
-      if (third && third.userId) {
-        const amt = prizePool * 0.10;
-        await User.findByIdAndUpdate(third.userId, { $inc: { balance: amt } });
-        payouts.push({ userId: third.userId, amount: amt, position: "3rd", kills: third.kills });
+      // ✅ TIE CHECK — if ANY two players have the same highest kills, refund EVERYONE
+      const isDraw = (first && second && first.kills === second.kills);
+
+      if (isDraw) {
+        // Refund EVERY player their exact stake, house gets 0
+        for (const p of sorted) {
+          if (p.userId) {
+            await User.findByIdAndUpdate(p.userId, { $inc: { balance: Number(room.stake) } });
+            payouts.push({ userId: p.userId, amount: Number(room.stake), position: "tie_refund" });
+          }
+        }
+        room.winningTeam = 0;
+        console.log(`🤝 FFA ${room.roomCode}: FULL TIE — refunded everyone`);
+      } else {
+        // ✅ CLEAR WINNER — distribute prize pool
+
+        // FFA 3: Winner takes all (100% of prizePool)
+        if (totalPlayers === 3) {
+          if (first && first.userId) {
+            await User.findByIdAndUpdate(first.userId, { $inc: { balance: prizePool } });
+            payouts.push({ userId: first.userId, amount: prizePool, position: "1st", kills: first.kills });
+          }
+          room.winningTeam = first.team || 1;
+          console.log(`🏆 FFA 3 ${room.roomCode}: ${first.username} wins ${prizePool}`);
+        }
+        // FFA 4-14: 60 / 25 / 10 split
+        else {
+          if (first && first.userId) {
+            const amt = prizePool * 0.60;
+            await User.findByIdAndUpdate(first.userId, { $inc: { balance: amt } });
+            payouts.push({ userId: first.userId, amount: amt, position: "1st", kills: first.kills });
+          }
+          if (second && second.userId) {
+            const amt = prizePool * 0.25;
+            await User.findByIdAndUpdate(second.userId, { $inc: { balance: amt } });
+            payouts.push({ userId: second.userId, amount: amt, position: "2nd", kills: second.kills });
+          }
+          if (third && third.userId) {
+            const amt = prizePool * 0.10;
+            await User.findByIdAndUpdate(third.userId, { $inc: { balance: amt } });
+            payouts.push({ userId: third.userId, amount: amt, position: "3rd", kills: third.kills });
+          }
+          room.winningTeam = first.team || 1;
+          console.log(`🏆 FFA ${totalPlayers} ${room.roomCode}: ${first.username} wins 60%`);
+        }
       }
     }
 
+    room.payouts = payouts;
     room.status = "finished";
     await room.save();
 

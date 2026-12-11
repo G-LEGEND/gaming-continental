@@ -26,7 +26,9 @@ app.use(
       "http://gamingcontinental.xyz",
       "http://localhost:3000",
       "http://localhost:5000",
-      "http://localhost:10000"
+      "http://localhost:10000",
+      "http://localhost:8080",
+      "http://127.0.0.1:8080"
     ],
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
@@ -246,6 +248,7 @@ const livestreamRoutes = require("./routes/livestream");
 const withdrawRoutes = require("./routes/withdraw");
 const gameRoutes = require("./routes/game");
 const miniRoutes = require("./routes/mini");
+const miniRoyaleRoutes = require("./routes/mini-royale");
 const supportRoutes = require("./routes/support");
 const paystackRoutes = require("./routes/paystack"); // ✅ ADDED PAYSTACK
 
@@ -262,6 +265,7 @@ app.use("/game", gameRoutes);
 app.use("/paystack", paystackRoutes);
 app.use("/support", supportRoutes);
 app.use("/mini", miniRoutes);
+app.use("/mini-royale", miniRoyaleRoutes);
 
 app.use("/admin/livestream", livestreamRoutes);
 app.use("/admin/tournament", tournamentRoutes);
@@ -416,6 +420,7 @@ mongoose
 
 // ---------- Serve Frontend ----------
 app.use(express.static(path.join(__dirname, "public")));
+app.use("/mini-royale", express.static(path.join(__dirname, "public", "mini-royale")));
 app.get("*", (req, res) =>
   res.sendFile(path.join(__dirname, "public", "index.html"))
 );
