@@ -1,3 +1,4 @@
+const MAIN_SERVER_PORT = process.env.NODE_ENV === "production" ? 3000 : 5000;
 /**
  * Mini Militia Web Clone - Dedicated Real-Time Multiplayer Server
  * Built with native Node.js HTTP & RFC-6455 WebSocket framing.
@@ -48,9 +49,7 @@ const server = http.createServer((req, res) => {
 });
 
 // Rooms State Storage
-// roomId -> { id, name, ownerId, durationMinutes, unlimitedBoost, enableBots, startTime, timeRemaining, matchEnded, clients, scores }
 const rooms = new Map();
-// clientId -> clientObj
 const clients = new Map();
 
 // RFC 6455 WebSocket Upgrade Handler
@@ -201,45 +200,16 @@ function processClientMessage(client, msg) {
   const { type, payload } = msg;
 
   switch (type) {
-    case 'create_room':
-      handleCreateRoom(client, payload);
-      break;
-
-    case 'join_room':
-      handleJoinRoom(client, payload);
-      break;
-
-    case 'player_input':
-      handlePlayerInput(client, payload);
-      break;
-
-    case 'player_shoot':
-      handlePlayerShoot(client, payload);
-      break;
-
-    case 'player_grenade':
-      handlePlayerGrenade(client, payload);
-      break;
-
-    case 'player_hit':
-      handlePlayerHit(client, payload);
-      break;
-
-    case 'pickup_taken':
-      handlePickupTaken(client, payload);
-      break;
-
-    case 'chat_message':
-      handleChatMessage(client, payload);
-      break;
-
-    case 'restart_match':
-      handleRestartMatch(client);
-      break;
-
-    case 'start_match':
-      handleStartMatch(client);
-      break;
+    case 'create_room': handleCreateRoom(client, payload); break;
+    case 'join_room': handleJoinRoom(client, payload); break;
+    case 'player_input': handlePlayerInput(client, payload); break;
+    case 'player_shoot': handlePlayerShoot(client, payload); break;
+    case 'player_grenade': handlePlayerGrenade(client, payload); break;
+    case 'player_hit': handlePlayerHit(client, payload); break;
+    case 'pickup_taken': handlePickupTaken(client, payload); break;
+    case 'chat_message': handleChatMessage(client, payload); break;
+    case 'restart_match': handleRestartMatch(client); break;
+    case 'start_match': handleStartMatch(client); break;
   }
 }
 
@@ -249,7 +219,7 @@ function handleCreateRoom(client, payload) {
   const rawRoomCode = (payload.roomCode || Math.random().toString(36).substring(2, 7)).toUpperCase().trim();
   const roomCode = rawRoomCode.replace(/[^A-Z0-9_-]/g, '').substring(0, 12) || 'ALPHA';
   const duration = Math.min(60, Math.max(1, parseInt(payload.durationMinutes, 10) || 10));
-  const mapId = Math.min(6, Math.max(1, parseInt(payload.mapId, 10) || 1)); // ✅ Map 1-6
+  const mapId = Math.min(6, Math.max(1, parseInt(payload.mapId, 10) || 1));
   const unlimitedBoost = Boolean(payload.unlimitedBoost);
   const enableBots = payload.enableBots !== undefined ? Boolean(payload.enableBots) : true;
   const playerName = (payload.playerName || `Host_${client.id.slice(0, 4)}`).trim().substring(0, 16);
@@ -260,16 +230,8 @@ function handleCreateRoom(client, payload) {
     userId: payload.userId,
     name: playerName,
     camoColor: camoColor,
-    x: 400,
-    y: 350,
-    vx: 0,
-    vy: 0,
-    aimAngle: 0,
-    hp: 100,
-    nitro: 100,
-    isBoosting: false,
-    dead: false,
-    weaponId: 'M4'
+    x: 400, y: 350, vx: 0, vy: 0, aimAngle: 0,
+    hp: 100, nitro: 100, isBoosting: false, dead: false, weaponId: 'M4'
   };
 
   const room = {
@@ -279,10 +241,10 @@ function handleCreateRoom(client, payload) {
     durationMinutes: duration,
     unlimitedBoost: unlimitedBoost,
     enableBots: enableBots,
-    mapId: mapId, // ✅ Store mapId
-    startTime: 0, // ✅ Start at 0 (paused)
+    mapId: mapId,
+    startTime: 0,
     timeRemaining: duration * 60,
-    matchEnded: true, // ✅ Paused until host starts
+    matchEnded: true,
     clients: new Set([client]),
     scores: new Map([
       [client.id, { id: client.id, name: playerName, kills: 0, deaths: 0 }]
@@ -297,14 +259,9 @@ function handleCreateRoom(client, payload) {
   sendFrame(client, {
     type: 'room_created_success',
     payload: {
-      roomCode: roomCode,
-      isOwner: true,
-      durationMinutes: duration,
-      unlimitedBoost: unlimitedBoost,
-      enableBots: enableBots,
-      mapId: room.mapId, // ✅ Send mapId back to host
-      timeRemaining: room.timeRemaining,
-      players: [client.playerData]
+      roomCode: roomCode, isOwner: true, durationMinutes: duration,
+      unlimitedBoost: unlimitedBoost, enableBots: enableBots, mapId: room.mapId,
+      timeRemaining: room.timeRemaining, players: [client.playerData]
     }
   });
 }
@@ -316,18 +273,12 @@ function handleJoinRoom(client, payload) {
   const room = rooms.get(roomCode);
 
   if (!room) {
-    sendFrame(client, {
-      type: 'room_error',
-      payload: { message: `Room "${roomCode}" not found. Check code or create a new room!` }
-    });
+    sendFrame(client, { type: 'room_error', payload: { message: `Room "${roomCode}" not found.` } });
     return;
   }
 
   if (room.clients.size >= 12) {
-    sendFrame(client, {
-      type: 'room_error',
-      payload: { message: `Room "${roomCode}" is currently full (max 12 players).` }
-    });
+    sendFrame(client, { type: 'room_error', payload: { message: `Room "${roomCode}" is currently full.` } });
     return;
   }
 
@@ -335,20 +286,9 @@ function handleJoinRoom(client, payload) {
   const camoColor = payload.camoColor || '#7d3838';
 
   client.playerData = {
-    id: client.id,
-    userId: payload.userId,
-    name: playerName,
-    camoColor: camoColor,
-    x: 500 + (room.clients.size * 100) % 1200,
-    y: 350,
-    vx: 0,
-    vy: 0,
-    aimAngle: 0,
-    hp: 100,
-    nitro: 100,
-    isBoosting: false,
-    dead: false,
-    weaponId: 'M4'
+    id: client.id, userId: payload.userId, name: playerName, camoColor: camoColor,
+    x: 500 + (room.clients.size * 100) % 1200, y: 350, vx: 0, vy: 0, aimAngle: 0,
+    hp: 100, nitro: 100, isBoosting: false, dead: false, weaponId: 'M4'
   };
 
   room.clients.add(client);
@@ -360,30 +300,18 @@ function handleJoinRoom(client, payload) {
 
   console.log(`[Player Joined] Room: ${roomCode} | Player: ${playerName} (${client.id})`);
 
-  // Inform existing players in room
-  broadcastToRoom(roomCode, {
-    type: 'player_joined',
-    payload: client.playerData
-  }, client);
+  broadcastToRoom(roomCode, { type: 'player_joined', payload: client.playerData }, client);
 
-  // Send full room state to newly joined client
   const allPlayers = Array.from(room.clients).map(c => c.playerData);
   const leaderboard = Array.from(room.scores.values());
 
   sendFrame(client, {
     type: 'room_joined_success',
     payload: {
-      roomCode: roomCode,
-      isOwner: room.ownerId === client.id,
-      durationMinutes: room.durationMinutes,
-      unlimitedBoost: room.unlimitedBoost,
-      enableBots: room.enableBots,
-      mapId: room.mapId, // ✅ Send mapId
-      timeRemaining: room.timeRemaining,
-      endsAt: room.endsAt, // ✅ Send absolute end time
-      matchEnded: room.matchEnded,
-      players: allPlayers,
-      leaderboard: leaderboard
+      roomCode: roomCode, isOwner: room.ownerId === client.id,
+      durationMinutes: room.durationMinutes, unlimitedBoost: room.unlimitedBoost,
+      enableBots: room.enableBots, mapId: room.mapId, timeRemaining: room.timeRemaining,
+      endsAt: room.endsAt, matchEnded: room.matchEnded, players: allPlayers, leaderboard: leaderboard
     }
   });
 }
@@ -394,12 +322,7 @@ function handlePlayerInput(client, payload) {
   if (!room || room.matchEnded) return;
 
   Object.assign(client.playerData, payload);
-
-  // Broadcast position & physics to other players in room
-  broadcastToRoom(client.room, {
-    type: 'player_update',
-    payload: client.playerData
-  }, client);
+  broadcastToRoom(client.room, { type: 'player_update', payload: client.playerData }, client);
 }
 
 function handlePlayerShoot(client, payload) {
@@ -410,13 +333,8 @@ function handlePlayerShoot(client, payload) {
   broadcastToRoom(client.room, {
     type: 'remote_shoot',
     payload: {
-      playerId: client.id,
-      x: payload.x,
-      y: payload.y,
-      aimAngle: payload.aimAngle,
-      weaponId: payload.weaponId,
-      pellets: payload.pellets,
-      spread: payload.spread
+      playerId: client.id, x: payload.x, y: payload.y, aimAngle: payload.aimAngle,
+      weaponId: payload.weaponId, pellets: payload.pellets, spread: payload.spread
     }
   }, client);
 }
@@ -428,13 +346,7 @@ function handlePlayerGrenade(client, payload) {
 
   broadcastToRoom(client.room, {
     type: 'remote_grenade',
-    payload: {
-      playerId: client.id,
-      x: payload.x,
-      y: payload.y,
-      vx: payload.vx,
-      vy: payload.vy
-    }
+    payload: { playerId: client.id, x: payload.x, y: payload.y, vx: payload.vx, vy: payload.vy }
   }, client);
 }
 
@@ -454,18 +366,13 @@ function handlePlayerHit(client, payload) {
 
     broadcastToRoom(client.room, {
       type: 'remote_damage',
-      payload: {
-        targetId: targetId,
-        attackerId: client.id,
-        hp: targetClient.playerData.hp,
-        damage: damage,
-        isHeadshot: isHeadshot
-      }
+      payload: { targetId: targetId, attackerId: client.id, hp: targetClient.playerData.hp, damage: damage, isHeadshot: isHeadshot }
     });
 
     // Check for kill
     if (targetClient.playerData.hp <= 0 && !targetClient.playerData.dead) {
       targetClient.playerData.dead = true;
+      targetClient.playerData.killReported = true; // ✅ ADDED LOCK
 
       // Update scores
       const killerScore = room.scores.get(client.id);
@@ -477,34 +384,32 @@ function handlePlayerHit(client, payload) {
       // ============================================================
       // ✅ SEND KILL TO GAMING CONTINENTAL BACKEND (FOR PAYOUT)
       // ============================================================
-      try {
-        // ✅ The room code from the WebSocket server is the one MongoDB expects
-        const roomCode = room.id; 
-        const killerName = client.playerData.name;
+      if (targetClient.playerData.killReported) {
+        try {
+          const roomCode = room.id; 
+          const killerName = client.playerData.name;
 
-        // Fire and forget (don't block the game loop)
-        fetch('http://localhost:5000/mini-royale/kill/' + roomCode, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ killerUsername: killerName })
-        }).then(res => res.json())
-          .then(data => console.log('✅ Kill synced to DB:', data))
-          .catch(err => console.log('❌ Failed to sync kill:', err.message));
-          
-      } catch (err) {
-        console.log("Kill sync error:", err);
+          fetch(`http://127.0.0.1:${MAIN_SERVER_PORT}/mini-royale/kill/` + roomCode, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ killerUsername: killerName })
+          }).then(res => res.json())
+            .then(data => console.log('✅ Kill synced to DB:', data))
+            .catch(err => console.log('❌ Failed to sync kill:', err.message));
+            
+        } catch (err) {
+          console.log("Kill sync error:", err);
+        }
+        targetClient.playerData.killReported = false; // ✅ RESET LOCK
       }
       // ============================================================
 
       broadcastToRoom(client.room, {
         type: 'remote_kill',
         payload: {
-          killerId: client.id,
-          killerName: client.playerData.name,
-          victimId: targetId,
-          victimName: targetClient.playerData.name,
-          weapon: weaponName,
-          leaderboard: Array.from(room.scores.values())
+          killerId: client.id, killerName: client.playerData.name,
+          victimId: targetId, victimName: targetClient.playerData.name,
+          weapon: weaponName, leaderboard: Array.from(room.scores.values())
         }
       });
     }
@@ -513,27 +418,14 @@ function handlePlayerHit(client, payload) {
 
 function handlePickupTaken(client, payload) {
   if (!client.room) return;
-  broadcastToRoom(client.room, {
-    type: 'pickup_sync',
-    payload: {
-      pickupId: payload.pickupId,
-      pickerId: client.id
-    }
-  }, client);
+  broadcastToRoom(client.room, { type: 'pickup_sync', payload: { pickupId: payload.pickupId, pickerId: client.id } }, client);
 }
 
 function handleChatMessage(client, payload) {
   if (!client.room) return;
   const text = (payload.text || '').substring(0, 60);
   if (!text) return;
-
-  broadcastToRoom(client.room, {
-    type: 'chat_message',
-    payload: {
-      sender: client.playerData.name,
-      text: text
-    }
-  });
+  broadcastToRoom(client.room, { type: 'chat_message', payload: { sender: client.playerData.name, text: text } });
 }
 
 function handleStartMatch(client) {
@@ -542,28 +434,23 @@ function handleStartMatch(client) {
   if (!room || room.ownerId !== client.id) return;
 
   room.startTime = Date.now();
-  room.endsAt = Date.now() + room.durationMinutes * 60 * 1000; // ✅ Absolute end timestamp
+  room.endsAt = Date.now() + room.durationMinutes * 60 * 1000;
   room.timeRemaining = room.durationMinutes * 60;
-  room.matchEnded = false; // ✅ Unpause the loop
+  room.matchEnded = false;
 
   console.log(`[Match Started] Room: ${room.id} | Timer reset to ${room.timeRemaining}s`);
-
-  broadcastToRoom(room.id, {
-    type: 'match_timer_sync',
-    payload: { timeRemaining: room.timeRemaining }
-  });
+  broadcastToRoom(room.id, { type: 'match_timer_sync', payload: { timeRemaining: room.timeRemaining } });
 }
 
 function handleRestartMatch(client) {
   if (!client.room) return;
   const room = rooms.get(client.room);
-  if (!room || room.ownerId !== client.id) return; // Only room owner can restart match
+  if (!room || room.ownerId !== client.id) return;
 
   room.matchEnded = false;
   room.startTime = Date.now();
   room.timeRemaining = room.durationMinutes * 60;
 
-  // Reset player stats
   for (const score of room.scores.values()) {
     score.kills = 0;
     score.deaths = 0;
@@ -575,13 +462,9 @@ function handleRestartMatch(client) {
   }
 
   console.log(`[Match Restarted] Room: ${room.id} by Host ${client.id}`);
-
   broadcastToRoom(room.id, {
     type: 'match_restarted',
-    payload: {
-      timeRemaining: room.timeRemaining,
-      leaderboard: Array.from(room.scores.values())
-    }
+    payload: { timeRemaining: room.timeRemaining, leaderboard: Array.from(room.scores.values()) }
   });
 }
 
@@ -589,9 +472,8 @@ function leaveCurrentRoom(client) {
   if (!client.room) return;
   const room = rooms.get(client.room);
   
-  // ✅ Refund the player if the match hasn't started yet
   if (room && room.status === 'waiting' && client.playerData && client.playerData.userId) {
-      fetch('http://localhost:5000/mini-royale/leave', {
+      fetch(`http://127.0.0.1:${MAIN_SERVER_PORT}/mini-royale/leave`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ userId: client.playerData.userId, roomCode: room.id })
@@ -602,23 +484,14 @@ function leaveCurrentRoom(client) {
   if (room) {
     room.clients.delete(client);
     room.scores.delete(client.id);
-
-    broadcastToRoom(room.id, {
-      type: 'player_left',
-      payload: { id: client.id, name: client.playerData.name }
-    });
-
+    broadcastToRoom(room.id, { type: 'player_left', payload: { id: client.id, name: client.playerData.name } });
     console.log(`[Player Left] Room: ${room.id} | Player: ${client.playerData.name}`);
 
-    // If host leaves, assign next client or delete room
     if (room.ownerId === client.id) {
       if (room.clients.size > 0) {
         const nextHost = room.clients.values().next().value;
         room.ownerId = nextHost.id;
-        sendFrame(nextHost, {
-          type: 'promoted_to_host',
-          payload: { isOwner: true }
-        });
+        sendFrame(nextHost, { type: 'promoted_to_host', payload: { isOwner: true } });
         console.log(`[Host Transferred] Room: ${room.id} -> New Host: ${nextHost.playerData.name}`);
       } else {
         rooms.delete(room.id);
@@ -634,40 +507,27 @@ function disconnectClient(client) {
   clients.delete(client.id);
 }
 
-// Room Match Timer Loop (1Hz tick)
 setInterval(() => {
   for (const room of rooms.values()) {
-    // ✅ Don't tick if the match hasn't started yet, or has ended
     if (room.matchEnded || room.clients.size === 0) continue;
-
     room.timeRemaining--;
 
-    // Broadcast time sync every second to ensure accuracy
     broadcastToRoom(room.id, {
       type: 'match_timer_sync',
-      payload: {
-        timeRemaining: Math.max(0, room.timeRemaining),
-        endsAt: room.endsAt // ✅ Send absolute end time
-      }
+      payload: { timeRemaining: Math.max(0, room.timeRemaining), endsAt: room.endsAt }
     });
 
-    // Match concluded!
     if (room.timeRemaining <= 0) {
       room.matchEnded = true;
       room.timeRemaining = 0;
 
-      // Determine match MVP
       const sortedLeaderboard = Array.from(room.scores.values()).sort((a, b) => b.kills - a.kills);
       const winner = sortedLeaderboard[0] || null;
 
       console.log(`[Match Ended] Room: ${room.id} | Winner: ${winner ? winner.name : 'None'}`);
-
       broadcastToRoom(room.id, {
         type: 'match_game_over',
-        payload: {
-          winner: winner,
-          leaderboard: sortedLeaderboard
-        }
+        payload: { winner: winner, leaderboard: sortedLeaderboard }
       });
     }
   }

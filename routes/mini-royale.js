@@ -106,7 +106,7 @@ router.post("/kill/:roomCode", async (req, res) => {
     const killer = room.players.find(p => p.username === killerUsername);
     if (!killer) return res.status(404).json({ error: "Killer not in room" });
 
-    killer.kills += 1;
+    killer.kills = (killer.kills || 0) + 1;
     await room.save();
 
     res.json({ message: "Kill recorded", kills: killer.kills });

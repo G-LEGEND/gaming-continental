@@ -13,7 +13,7 @@
   <div id="minimapContainer">
     <canvas id="minimapCanvas" width="180" height="105"></canvas>
   </div>
-  <button id="hudCopyRoomBtn" class="hud-btn">📋 COPY ROOM LINK</button>
+  <button id="hudCopyRoomBtn" class="hud-btn" style="display: none !important;">📋 COPY ROOM LINK</button>
   <button id="hudAudioBtn" class="hud-btn" style="top: 140px !important; right: 10px !important; font-size: 10px !important; padding: 4px 8px !important;">🔊 SFX: ON</button>
 
   <!-- MAIN MENU OVERLAY -->
@@ -539,8 +539,9 @@
     });
 
     function goFullscreen() {
+        if (document.fullscreenElement || document.webkitFullscreenElement) return;
         const doc = document.documentElement;
-        if (doc.requestFullscreen) doc.requestFullscreen();
+        if (doc.requestFullscreen) doc.requestFullscreen().catch(() => {});
         else if (doc.webkitRequestFullscreen) doc.webkitRequestFullscreen();
         if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
     }
