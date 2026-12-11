@@ -16,7 +16,11 @@ class MultiplayerManager {
     // Automatic server discovery: Works seamlessly on Localhost, LAN, and AWS EC2 / Lightsail / Domain!
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const host = window.location.host || 'localhost:8080';
-    this.serverUrl = `${protocol}//${host}`;
+    let wsUrl = `${protocol}//${host}`;
+if (window.location.hostname === 'gamingcontinental.xyz' || window.location.hostname === 'www.gamingcontinental.xyz') {
+    wsUrl += '/mini-royale/ws';
+}
+this.serverUrl = wsUrl;
 
     this.sendInterval = 1 / 30; // 30Hz network sync rate
     this.sendTimer = 0;
