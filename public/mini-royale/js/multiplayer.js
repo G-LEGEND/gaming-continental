@@ -18,7 +18,11 @@ class MultiplayerManager {
     // ✅ Always connect to the dedicated WebSocket server on port 8080
     const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
     const host = isLocal ? 'localhost:8080' : window.location.hostname + ':8080';
-    this.serverUrl = `${protocol}//${host}`;
+    let wsUrl = `${protocol}//${host}`;
+if (window.location.hostname === 'gamingcontinental.xyz' || window.location.hostname === 'www.gamingcontinental.xyz') {
+    wsUrl += '/mini-royale/ws';
+}
+this.serverUrl = wsUrl;
 
     this.sendInterval = 1 / 30; // 30Hz network sync rate
     this.sendTimer = 0;
