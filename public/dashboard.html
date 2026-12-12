@@ -328,6 +328,24 @@
       background: rgba(255, 255, 255, 0.3);
     }
 
+  
+    .install-btn {
+      display: none; /* Hidden by default until prompt is ready */
+      background: #10b981;
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-right: 10px;
+      margin-bottom: 20px;
+      transition: all 0.3s ease;
+    }
+    .install-btn:hover { background: #059669; }
+    .install-btn:active { transform: scale(0.95); }
+    
   </style>
 </head>
 <body>
@@ -338,6 +356,7 @@
 
   <!-- Logout Button positioned cleanly -->
   <div style="padding: 0 20px;">
+    <button class="install-btn" id="installBtn" onclick="installPWA()">📥 Install App</button>
     <button class="logout-btn" onclick="logoutUser()">Log Out</button>
   </div>
 
