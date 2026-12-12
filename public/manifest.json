@@ -2,10 +2,12 @@
   "name": "Gaming Continental",
   "short_name": "GC",
   "description": "Play, bet, and win on Gaming Continental!",
-  "start_url": "/",
+  "start_url": "/index.html",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#0b1a2f",
   "theme_color": "#0b1a2f",
+  "orientation": "portrait",
   "icons": [
     {
       "src": "/logo-192.png",
