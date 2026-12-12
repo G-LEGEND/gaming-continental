@@ -14,15 +14,14 @@ class MultiplayerManager {
     this.remotePlayers = new Map(); // id -> Soldier instance
 
     // Automatic server discovery: Works seamlessly on Localhost, LAN, and AWS EC2 / Lightsail / Domain!
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    // ✅ Always connect to the dedicated WebSocket server on port 8080
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-    const host = isLocal ? 'localhost:8080' : window.location.hostname + ':8080';
-    let wsUrl = `${protocol}//${host}`;
-if (window.location.hostname === 'gamingcontinental.xyz' || window.location.hostname === 'www.gamingcontinental.xyz') {
-    wsUrl += '/mini-royale/ws';
-}
-this.serverUrl = wsUrl;
+    
+    if (isLocal) { 
+        this.serverUrl = 'ws://localhost:8080'; 
+    } else { 
+        this.serverUrl = 'wss://gamingcontinental.xyz/mini-royale/ws'; 
+    }
 
     this.sendInterval = 1 / 30; // 30Hz network sync rate
     this.sendTimer = 0;

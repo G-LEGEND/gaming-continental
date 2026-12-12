@@ -308,6 +308,26 @@
         font-size: 1.7rem;
       }
     }
+  
+    .logout-btn {
+      background: rgba(255, 255, 255, 0.2);
+      color: white;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      backdrop-filter: blur(5px);
+      display: block;
+      margin-left: auto;
+      margin-bottom: 20px;
+    }
+    .logout-btn:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
+
   </style>
 </head>
 <body>
@@ -315,6 +335,12 @@
     <h1>Welcome, <span id="nickname">Player</span></h1>
     <div class="welcome-text">Ready to play and win?</div>
   </div>
+
+  <!-- Logout Button positioned cleanly -->
+  <div style="padding: 0 20px;">
+    <button class="logout-btn" onclick="logoutUser()">Log Out</button>
+  </div>
+
 
   <div class="dashboard">
     <div class="card balance-card">
@@ -542,7 +568,19 @@
       loadUser();
       setupNavigation();
     });
+  
+    function logoutUser() {
+        localStorage.removeItem("token");
+        localStorage.removeItem("userId");
+        localStorage.removeItem("userEmail");
+        localStorage.removeItem("nickname");
+        window.location.href = "/index.html";
+    }
+
   </script>
-  <script src="footer.js"></script>
+  <script src="footer.js">
+    
+
+  </script>
 </body>
 </html>

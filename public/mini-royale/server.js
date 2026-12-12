@@ -1,4 +1,4 @@
-const MAIN_SERVER_PORT = process.env.NODE_ENV === "production" ? 3000 : 5000;
+const MAIN_SERVER_PORT = 5000;
 /**
  * Mini Militia Web Clone - Dedicated Real-Time Multiplayer Server
  * Built with native Node.js HTTP & RFC-6455 WebSocket framing.
@@ -38,7 +38,6 @@ const server = http.createServer((req, res) => {
     } else {
       const ext = path.extname(filePath);
       const mime = MIME_TYPES[ext] || 'application/octet-stream';
-      // Enable CORS & WebSocket upgrade headers
       res.writeHead(200, {
         'Content-Type': mime,
         'Access-Control-Allow-Origin': '*'
@@ -82,16 +81,8 @@ server.on('upgrade', (req, socket) => {
     playerData: {
       name: 'Soldier',
       camoColor: '#3f5938',
-      x: 300,
-      y: 300,
-      vx: 0,
-      vy: 0,
-      aimAngle: 0,
-      hp: 100,
-      nitro: 100,
-      isBoosting: false,
-      dead: false,
-      weaponId: 'M4'
+      x: 300, y: 300, vx: 0, vy: 0, aimAngle: 0,
+      hp: 100, nitro: 100, isBoosting: false, dead: false, weaponId: 'M4'
     }
   };
 
@@ -122,9 +113,7 @@ function handleSocketData(client, buffer) {
     return;
   }
 
-  if (opcode !== 0x1) {
-    return; // Text frames only
-  }
+  if (opcode !== 0x1) return;
 
   const isMasked = Boolean(secondByte & 0x80);
   let payloadLength = secondByte & 0x7f;
@@ -154,9 +143,7 @@ function handleSocketData(client, buffer) {
   try {
     const message = JSON.parse(payload.toString('utf8'));
     processClientMessage(client, message);
-  } catch (e) {
-    // Ignore malformed packets
-  }
+  } catch (e) {}
 }
 
 function sendFrame(client, data) {
@@ -182,9 +169,7 @@ function sendFrame(client, data) {
 
   try {
     client.socket.write(Buffer.concat([header, payload]));
-  } catch (err) {
-    // Socket write error
-  }
+  } catch (err) {}
 }
 
 function broadcastToRoom(roomId, data, senderClient = null) {
@@ -226,29 +211,17 @@ function handleCreateRoom(client, payload) {
   const camoColor = payload.camoColor || '#3f5938';
 
   client.playerData = {
-    id: client.id,
-    userId: payload.userId,
-    name: playerName,
-    camoColor: camoColor,
+    id: client.id, userId: payload.userId, name: playerName, camoColor: camoColor,
     x: 400, y: 350, vx: 0, vy: 0, aimAngle: 0,
     hp: 100, nitro: 100, isBoosting: false, dead: false, weaponId: 'M4'
   };
 
   const room = {
-    id: roomCode,
-    name: roomCode,
-    ownerId: client.id,
-    durationMinutes: duration,
-    unlimitedBoost: unlimitedBoost,
-    enableBots: enableBots,
-    mapId: mapId,
-    startTime: 0,
-    timeRemaining: duration * 60,
-    matchEnded: true,
+    id: roomCode, name: roomCode, ownerId: client.id,
+    durationMinutes: duration, unlimitedBoost: unlimitedBoost, enableBots: enableBots, mapId: mapId,
+    startTime: 0, timeRemaining: duration * 60, matchEnded: true,
     clients: new Set([client]),
-    scores: new Map([
-      [client.id, { id: client.id, name: playerName, kills: 0, deaths: 0 }]
-    ])
+    scores: new Map([[client.id, { id: client.id, name: playerName, kills: 0, deaths: 0 }]])
   };
 
   rooms.set(roomCode, room);
@@ -361,6 +334,8 @@ function handlePlayerHit(client, payload) {
   const weaponName = payload.weaponName || 'Combat';
 
   const targetClient = Array.from(room.clients).find(c => c.id === targetId);
+  
+  // ✅ Block hits if target is already dead
   if (targetClient && !targetClient.playerData.dead) {
     targetClient.playerData.hp = Math.max(0, targetClient.playerData.hp - damage);
 
@@ -370,9 +345,18 @@ function handlePlayerHit(client, payload) {
     });
 
     // Check for kill
-    if (targetClient.playerData.hp <= 0 && !targetClient.playerData.dead) {
+    if (targetClient.playerData.hp <= 0) {
       targetClient.playerData.dead = true;
-      targetClient.playerData.killReported = true; // ✅ ADDED LOCK
+      targetClient.playerData.killReported = true;
+
+      // ✅ SERVER-SIDE RESPAWN TIMER (4 seconds)
+      setTimeout(() => {
+        if (targetClient && targetClient.playerData) {
+          targetClient.playerData.dead = false;
+          targetClient.playerData.hp = 100;
+          targetClient.playerData.killReported = false;
+        }
+      }, 4000);
 
       // Update scores
       const killerScore = room.scores.get(client.id);
@@ -381,9 +365,7 @@ function handlePlayerHit(client, payload) {
       const victimScore = room.scores.get(targetId);
       if (victimScore) victimScore.deaths++;
 
-      // ============================================================
-      // ✅ SEND KILL TO GAMING CONTINENTAL BACKEND (FOR PAYOUT)
-      // ============================================================
+      // ✅ Send kill to DB ONLY ONCE
       if (targetClient.playerData.killReported) {
         try {
           const roomCode = room.id; 
@@ -400,9 +382,8 @@ function handlePlayerHit(client, payload) {
         } catch (err) {
           console.log("Kill sync error:", err);
         }
-        targetClient.playerData.killReported = false; // ✅ RESET LOCK
+        // DO NOT reset killReported here. It resets in the 4s timer above.
       }
-      // ============================================================
 
       broadcastToRoom(client.room, {
         type: 'remote_kill',
@@ -459,6 +440,7 @@ function handleRestartMatch(client) {
   for (const c of room.clients) {
     c.playerData.hp = 100;
     c.playerData.dead = false;
+    c.playerData.killReported = false; // ✅ Reset lock on match restart
   }
 
   console.log(`[Match Restarted] Room: ${room.id} by Host ${client.id}`);
@@ -535,7 +517,7 @@ setInterval(() => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`================================================================`);
-  console.log(`  MINI MILITIA DEDICATED MULTIPLAYER SERVER (v2.0)              `);
+  console.log(`  MINI MILITIA DEDICATED MULTIPLAYER SERVER BY G-LEGEND (v2.9)              `);
   console.log(`  Local / Network Access: http://localhost:${PORT}             `);
   console.log(`  WebSocket Protocol:     ws://localhost:${PORT}                `);
   console.log(`  Ready for AWS / EC2 / Lightsail Deployment on 0.0.0.0:${PORT}  `);

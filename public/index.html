@@ -4,6 +4,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Gaming Continental - Login</title>
+  
+  <!-- ✅ PWA Support for Website -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0b1a2f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="/logo-192.png">
+
   <style>
     * {
       margin: 0;
@@ -262,6 +270,8 @@
       }
     }
   </style>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 </head>
 <body>
   <!-- Mobile-centered container -->
@@ -303,6 +313,14 @@
   </main>
 
   <script>
+
+    // ✅ AUTO-LOGIN: If user is already logged in, go straight to dashboard
+    const savedToken = localStorage.getItem("token");
+    const savedUserId = localStorage.getItem("userId");
+    if (savedToken && savedUserId && window.location.pathname === "/index.html") {
+        window.location.href = "/dashboard.html";
+    }
+
     const API_BASE = window.location.origin;
 
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
@@ -369,6 +387,15 @@
         document.getElementById('loginForm').dispatchEvent(new Event('submit'));
       }
     });
+
+    // ✅ Register the Service Worker for PWA
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/service-worker.js')
+          .then(registration => console.log('SW registered: ', registration))
+          .catch(registrationError => console.log('SW registration failed: ', registrationError));
+      });
+    }
   </script>
 </body>
 </html>
