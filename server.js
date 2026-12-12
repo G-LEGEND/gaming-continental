@@ -4,11 +4,13 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
+const cookieParser = require("cookie-parser");
 const path = require("path");
 const bcrypt = require("bcryptjs");
 require("dotenv").config();
 
 const app = express();
+app.use(cookieParser());
 
 // ---------- Config ----------
 const MONGO_URI =

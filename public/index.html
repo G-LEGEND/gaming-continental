@@ -315,9 +315,15 @@
   <script>
 
     // ✅ AUTO-LOGIN: If user is already logged in, go straight to dashboard
-    const savedToken = localStorage.getItem("token");
-    const savedUserId = localStorage.getItem("userId");
-    if (savedToken && savedUserId && window.location.pathname === "/index.html") {
+    // ✅ Read from cookie first, then fallback to localStorage
+    function getCookie(name) {
+        const value = `; ${document.cookie}`;
+        const parts = value.split(`; ${name}=`);
+        if (parts.length === 2) return parts.pop().split(';').shift();
+    }
+    const savedToken = getCookie('token') || localStorage.getItem("token");
+    const savedUserId = getCookie('userId') || localStorage.getItem("userId");
+    if (savedToken && savedUserId) {
         window.location.href = "/dashboard.html";
     }
 
@@ -349,6 +355,10 @@
 
         if (!res.ok) throw new Error(data.error || "Login failed");
 
+        // ✅ Save token in a cookie (Lasts 7 days)
+        document.cookie = `token=${data.token}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`;
+        document.cookie = `userId=${data.user._id}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`;
+        
         localStorage.setItem("token", data.token);
         localStorage.setItem("userId", data.user._id);
         localStorage.setItem("userEmail", data.user.email);
