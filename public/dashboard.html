@@ -500,6 +500,10 @@
   </div>
 
   <script>
+    // ✅ Security check: If no token, redirect to login
+if (!localStorage.getItem("token") || !localStorage.getItem("userId")) {
+    window.location.href = "/index.html";
+    }
     const API_BASE = window.location.origin;
 
     async function loadUser() {
@@ -593,16 +597,30 @@
       setupNavigation();
     });
   
-    function logoutUser() {
+    
+
+  
+    
+
+  function logoutUser() {
+        // 1. Clear localStorage
         localStorage.removeItem("token");
         localStorage.removeItem("userId");
         localStorage.removeItem("userEmail");
         localStorage.removeItem("nickname");
+        
+        // 2. Clear cookies
+        document.cookie = "token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Lax";
+        document.cookie = "userId=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Lax";
+        
+        // 3. Redirect to login
         window.location.href = "/index.html";
     }
-
   </script>
   <script src="footer.js">
+    
+
+  
     
 
   </script>
