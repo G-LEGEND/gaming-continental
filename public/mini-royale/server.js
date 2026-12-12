@@ -294,7 +294,16 @@ function handlePlayerInput(client, payload) {
   const room = rooms.get(client.room);
   if (!room || room.matchEnded) return;
 
-  Object.assign(client.playerData, payload);
+  // ✅ We only update position and angles. We IGNORE hp and dead from the client.
+  // This prevents the client from accidentally resurrecting themselves or resetting their HP.
+  if (payload.x !== undefined) client.playerData.x = payload.x;
+  if (payload.y !== undefined) client.playerData.y = payload.y;
+  if (payload.vx !== undefined) client.playerData.vx = payload.vx;
+  if (payload.vy !== undefined) client.playerData.vy = payload.vy;
+  if (payload.aimAngle !== undefined) client.playerData.aimAngle = payload.aimAngle;
+  if (payload.isBoosting !== undefined) client.playerData.isBoosting = payload.isBoosting;
+  if (payload.weaponId !== undefined) client.playerData.weaponId = payload.weaponId;
+
   broadcastToRoom(client.room, { type: 'player_update', payload: client.playerData }, client);
 }
 
@@ -335,65 +344,64 @@ function handlePlayerHit(client, payload) {
 
   const targetClient = Array.from(room.clients).find(c => c.id === targetId);
   
-  // ✅ Block hits if target is already dead
-  if (targetClient && !targetClient.playerData.dead) {
-    targetClient.playerData.hp = Math.max(0, targetClient.playerData.hp - damage);
+  // ✅ If the target is dead, IGNORE the hit completely (no score, no DB, no damage)
+  if (!targetClient || targetClient.playerData.dead) return;
+
+  // Apply damage
+  targetClient.playerData.hp = Math.max(0, targetClient.playerData.hp - damage);
+
+  broadcastToRoom(client.room, {
+    type: 'remote_damage',
+    payload: { targetId: targetId, attackerId: client.id, hp: targetClient.playerData.hp, damage: damage, isHeadshot: isHeadshot }
+  });
+
+  // Check for kill
+  if (targetClient.playerData.hp <= 0) {
+    targetClient.playerData.dead = true; // Lock them
+
+    // Update scores securely
+    const killerScore = room.scores.get(client.id);
+    if (killerScore) {
+        killerScore.kills++;
+        console.log(`[Kill Counted] ${killerScore.name} now has ${killerScore.kills} kills.`);
+    }
+
+    const victimScore = room.scores.get(targetId);
+    if (victimScore) victimScore.deaths++;
+
+    // Send to DB
+    try {
+      const roomCode = room.id; 
+      const killerName = client.playerData.name;
+
+      fetch(`http://127.0.0.1:${MAIN_SERVER_PORT}/mini-royale/kill/` + roomCode, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ killerUsername: killerName })
+      }).then(res => res.json())
+        .then(data => console.log('✅ DB Kill Sync:', data.message))
+        .catch(err => console.log('❌ DB Kill Fail:', err.message));
+        
+    } catch (err) {
+      console.log("Kill sync error:", err);
+    }
 
     broadcastToRoom(client.room, {
-      type: 'remote_damage',
-      payload: { targetId: targetId, attackerId: client.id, hp: targetClient.playerData.hp, damage: damage, isHeadshot: isHeadshot }
+      type: 'remote_kill',
+      payload: {
+        killerId: client.id, killerName: client.playerData.name,
+        victimId: targetId, victimName: targetClient.playerData.name,
+        weapon: weaponName, leaderboard: Array.from(room.scores.values())
+      }
     });
 
-    // Check for kill
-    if (targetClient.playerData.hp <= 0) {
-      targetClient.playerData.dead = true;
-      targetClient.playerData.killReported = true;
-
-      // ✅ SERVER-SIDE RESPAWN TIMER (4 seconds)
-      setTimeout(() => {
-        if (targetClient && targetClient.playerData) {
-          targetClient.playerData.dead = false;
-          targetClient.playerData.hp = 100;
-          targetClient.playerData.killReported = false;
-        }
-      }, 4000);
-
-      // Update scores
-      const killerScore = room.scores.get(client.id);
-      if (killerScore) killerScore.kills++;
-
-      const victimScore = room.scores.get(targetId);
-      if (victimScore) victimScore.deaths++;
-
-      // ✅ Send kill to DB ONLY ONCE
-      if (targetClient.playerData.killReported) {
-        try {
-          const roomCode = room.id; 
-          const killerName = client.playerData.name;
-
-          fetch(`http://127.0.0.1:${MAIN_SERVER_PORT}/mini-royale/kill/` + roomCode, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ killerUsername: killerName })
-          }).then(res => res.json())
-            .then(data => console.log('✅ Kill synced to DB:', data))
-            .catch(err => console.log('❌ Failed to sync kill:', err.message));
-            
-        } catch (err) {
-          console.log("Kill sync error:", err);
-        }
-        // DO NOT reset killReported here. It resets in the 4s timer above.
+    // 4-second respawn timer
+    setTimeout(() => {
+      if (targetClient && targetClient.playerData && !room.matchEnded) {
+        targetClient.playerData.dead = false;
+        targetClient.playerData.hp = 100;
       }
-
-      broadcastToRoom(client.room, {
-        type: 'remote_kill',
-        payload: {
-          killerId: client.id, killerName: client.playerData.name,
-          victimId: targetId, victimName: targetClient.playerData.name,
-          weapon: weaponName, leaderboard: Array.from(room.scores.values())
-        }
-      });
-    }
+    }, 4000);
   }
 }
 
@@ -503,10 +511,17 @@ setInterval(() => {
       room.matchEnded = true;
       room.timeRemaining = 0;
 
+      // Ensure we get the latest scores
       const sortedLeaderboard = Array.from(room.scores.values()).sort((a, b) => b.kills - a.kills);
       const winner = sortedLeaderboard[0] || null;
 
       console.log(`[Match Ended] Room: ${room.id} | Winner: ${winner ? winner.name : 'None'}`);
+      
+      // Print the final scoreboard to the console so you can verify
+      sortedLeaderboard.forEach(p => {
+          console.log(` - ${p.name}: ${p.kills} kills`);
+      });
+
       broadcastToRoom(room.id, {
         type: 'match_game_over',
         payload: { winner: winner, leaderboard: sortedLeaderboard }
