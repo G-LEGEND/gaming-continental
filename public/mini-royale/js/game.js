@@ -586,6 +586,10 @@ New account balance: ₦${data.newAccountBalance.toFixed(2)}`);
         }
 
         if (target.dead && sourceSoldier) {
+          if (this.isSurvival && target === this.player && !this.gamePaused) {
+              this.handleSurvivalDeath();
+              return;
+          }
           this.onKill(sourceSoldier, target, 'Explosion');
         }
       }
@@ -697,7 +701,13 @@ New account balance: ₦${data.newAccountBalance.toFixed(2)}`);
             });
           }
 
-          if (t.dead && p.owner) this.onKill(p.owner, t, p.owner.currentWeapon.name);
+          if (t.dead && p.owner) {
+            if (this.isSurvival && t === this.player && !this.gamePaused) {
+                this.handleSurvivalDeath();
+                return;
+            }
+            this.onKill(p.owner, t, p.owner.currentWeapon.name);
+          }
           break;
         } else if (bodyDist < t.radius) {
           t.takeDamage(p.damage, Math.atan2(p.vy, p.vx), false);
@@ -713,7 +723,13 @@ New account balance: ₦${data.newAccountBalance.toFixed(2)}`);
             });
           }
 
-          if (t.dead && p.owner) this.onKill(p.owner, t, p.owner.currentWeapon.name);
+          if (t.dead && p.owner) {
+            if (this.isSurvival && t === this.player && !this.gamePaused) {
+                this.handleSurvivalDeath();
+                return;
+            }
+            this.onKill(p.owner, t, p.owner.currentWeapon.name);
+          }
           break;
         }
       }
