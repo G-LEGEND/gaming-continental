@@ -8,7 +8,7 @@ const historySchema = new mongoose.Schema({
   },
   type: { 
     type: String, 
-    enum: ["deposit", "withdraw", "tournament_registration", "tournament_win", "tournament_lose", "bonus"], 
+    enum: ["deposit", "withdraw", "tournament_registration", "tournament_win", "tournament_lose", "bonus", "solo_match", "multiplayer_match", "mini_game"], 
     required: true 
   },
   amount: { 

@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const MiniRoom = require("../models/MiniRoom");
 const User = require("../models/User");
+const History = require("../models/History");
 
 function generateCode() {
   return Math.random().toString(36).substring(2, 7).toUpperCase();
@@ -44,6 +45,16 @@ router.post("/create", async (req, res) => {
       players: [{ userId: user._id, username: user.nickname, team: 1, isBot: false }]
     });
 
+    // Log to history (deduction)
+    await History.create({
+      userId: user._id,
+      type: "mini_game",
+      amount: -stake,
+      description: `Mini Game Room Created (Room: ${room.roomCode}, Mode: ${mode})`,
+      status: "completed",
+      transactionId: room._id.toString()
+    });
+
     res.json({ message: "Room created", room, newBalance: user.balance });
   } catch (err) {
     res.status(500).json({ error: "Server error", details: err.message });
@@ -77,6 +88,16 @@ router.post("/join", async (req, res) => {
     room.players.push({ userId: user._id, username: user.nickname, team: assignedTeam, isBot: false });
     room.totalPot += room.stake;
     await room.save();
+
+    // Log to history (deduction)
+    await History.create({
+      userId: user._id,
+      type: "mini_game",
+      amount: -room.stake,
+      description: `Joined Mini Game Room (Room: ${room.roomCode})`,
+      status: "completed",
+      transactionId: room._id.toString()
+    });
 
     res.json({ message: "Joined room", room, newBalance: user.balance });
   } catch (err) {
@@ -324,6 +345,20 @@ router.post("/end/:roomCode", async (req, res) => {
     room.payouts = payouts;
     room.status = "finished";
     await room.save();
+
+    // ✅ Log all payouts to History
+    for (const payout of payouts) {
+      if (payout.userId) {
+        await History.create({
+          userId: payout.userId,
+          type: "mini_game",
+          amount: payout.amount,
+          description: `Mini Game Payout (Room: ${room.roomCode}, Position: ${payout.position})`,
+          status: "won",
+          transactionId: room._id.toString()
+        });
+      }
+    }
 
     // Build leaderboard for client to display
     const leaderboard = room.players

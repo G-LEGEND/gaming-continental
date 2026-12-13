@@ -14,6 +14,26 @@
     ⬅ Back
   </button>
   <canvas id="gameCanvas"></canvas>
+
+  <!-- SURVIVAL HUD -->
+      <div id="survivalHUD" style="display: none; position: fixed; top: 100px; left: 10px; z-index: 9999; background: rgba(0,0,0,0.5); padding: 10px 15px; border-radius: 8px; border: 1px solid rgba(250,204,21,0.8); color: white; font-family: monospace; backdrop-filter: blur(4px);">
+    <div style="color: #ccc; font-size: 10px; text-transform: uppercase;">Winnings</div>
+    <div id="hudMatchBalance" style="color: #facc15; font-size: 22px; font-weight: bold;">₦0.00</div>
+    <div style="color: #22c55e; font-size: 12px; margin-top: 4px;">Kills: <span id="hudKills">0</span></div>
+  </div>
+
+  <!-- RESPAWN MODAL -->
+  <div id="respawnModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 10000; justify-content: center; align-items: center; flex-direction: column; color: white;">
+    <h2 style="color: #ef4444; font-size: 32px; margin-bottom: 20px;">YOU DIED!</h2>
+    <div style="background: #111; padding: 30px; border-radius: 15px; text-align: center; width: 90%; max-width: 400px; border: 1px solid #333;">
+      <p style="font-size: 18px; margin-bottom: 10px;">Respawn Cost: <span style="color: #facc15; font-weight: bold;">₦<span id="respawnCostDisplay">25</span></span></p>
+      <p style="font-size: 14px; color: #aaa; margin-bottom: 25px;">(Deducted from match balance)</p>
+      
+      <button id="btnRespawn" style="display: block; width: 100%; padding: 15px; margin-bottom: 15px; background: #22c55e; color: white; border: none; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer;">YES, RESPAWN (₦25)</button>
+      <button id="btnCashOut" style="display: block; width: 100%; padding: 15px; background: #ef4444; color: white; border: none; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer;">CASH OUT & END MATCH</button>
+    </div>
+  </div>
+
   <div id="minimapContainer">
     <canvas id="minimapCanvas" width="180" height="105"></canvas>
   </div>
@@ -24,7 +44,7 @@
   <div id="menuOverlay">
     <div class="menu-card">
       <h1 class="menu-title">Mini Militia</h1>
-      <div class="menu-subtitle">Multiplayer Doodle Combat</div>
+      <div class="menu-subtitle">Kill. Earn. Survive.</div>
 
       <div class="profile-section">
         <div class="profile-field" style="flex: 1.2;">
@@ -46,7 +66,7 @@
       </div>
 
       <div class="tabs-nav">
-        <button class="tab-btn active" data-tab="tabSingle">🎯 Training</button>
+        <button class="tab-btn active" data-tab="tabSingle">💀 Kill & Earn</button>
         <button class="tab-btn" data-tab="tabCreate">⚡ Create Room</button>
         <button class="tab-btn" data-tab="tabJoin">🔗 Join Room</button>
       </div>
@@ -63,13 +83,25 @@
             <option value="6">🚀 Space Station</option>
           </select>
         </div>
+
+        <div class="form-group">
+          <label>Stake Amount (₦)</label>
+          <input type="number" id="soloStakeInput" class="text-input" value="100" min="100" step="50">
+        </div>
+        
         <div class="form-group">
           <label class="toggle-item">
-            <input type="checkbox" id="singleUnlimitedBoost">
-            <span>Enable <span class="badge-unlimited">⚡ Unlimited Boost / Infinite Nitro</span></span>
+            <input type="checkbox" id="soloUnlimitedBoost">
+            <span>Enable <span class="badge-unlimited">⚡ Unlimited Boost</span> (Costs extra stake)</span>
           </label>
         </div>
-        <button id="btnDeploySingle" class="play-btn">DEPLOY TO COMBAT</button>
+
+        <div style="background: rgba(0,0,0,0.5); padding: 10px; border-radius: 8px; margin-bottom: 15px; text-align: center;">
+          <div style="color: #aaa; font-size: 12px;">Total Entry Cost:</div>
+          <div id="soloTotalCost" style="color: #facc15; font-size: 20px; font-weight: bold;">₦100</div>
+        </div>
+
+        <button id="btnDeploySingle" class="play-btn">START MATCH</button>
       </div>
 
       <div class="tab-panel" id="tabCreate">
@@ -340,15 +372,77 @@
                 });
             });
 
-            // 1. Single Player
-            btnDeploySingle.addEventListener('click', () => {
+            // 1. Single Player (Survival Mode)
+            const soloStakeInput = document.getElementById('soloStakeInput');
+            const soloUnlimitedBoost = document.getElementById('soloUnlimitedBoost');
+            const soloTotalCost = document.getElementById('soloTotalCost');
+
+            function updateSoloCost() {
+                const stake = parseInt(soloStakeInput.value) || 100;
+                const boost = soloUnlimitedBoost.checked ? stake : 0;
+                soloTotalCost.innerText = '₦' + (stake + boost);
+            }
+            if (soloStakeInput) {
+                soloStakeInput.addEventListener('input', updateSoloCost);
+                soloUnlimitedBoost.addEventListener('change', updateSoloCost);
+            }
+
+            btnDeploySingle.addEventListener('click', async () => {
                 const playerName = nameInput.value.trim() || 'Player';
                 const trainingMapId = parseInt(document.getElementById('trainingMapSelect').value, 10) || 1;
-                menuOverlay.style.display = 'none'; goFullscreen();
-                hudCopyRoomBtn.style.display = 'none';
-                if (!window.game) window.game = new MiniMilitiaGame();
-                window.game.map.loadMap(trainingMapId); // ✅ Load selected map
-                window.game.startSinglePlayer({ playerName: playerName, camoColor: selectedCamo, unlimitedBoost: singleUnlimitedBoost.checked });
+                const stake = parseInt(soloStakeInput.value, 10) || 100;
+                const useBoost = soloUnlimitedBoost.checked;
+                const currentUser = localStorage.getItem('userId');
+
+                if (!currentUser) { alert("You must be logged in to play."); return; }
+
+                btnDeploySingle.innerText = 'STARTING MATCH...';
+                btnDeploySingle.disabled = true;
+
+                try {
+                    const res = await fetch('/mini-royale/solo/start', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ userId: currentUser, stake, useBoost })
+                    });
+                    const data = await res.json();
+
+                    if (data.error) {
+                        alert("Error: " + data.error);
+                        btnDeploySingle.innerText = 'START MATCH';
+                        btnDeploySingle.disabled = false;
+                        return;
+                    }
+
+                    // Store match data for the game engine
+                    window.soloMatchId = data.matchId;
+                    window.soloStake = stake;
+                    
+                    menuOverlay.style.display = 'none'; 
+                    goFullscreen();
+                    hudCopyRoomBtn.style.display = 'none';
+                    
+                    if (!window.game) window.game = new MiniMilitiaGame();
+                    window.game.map.loadMap(trainingMapId); 
+                    
+                    // Start the game with survival mode enabled
+                    window.game.startSinglePlayer({ 
+                        playerName: playerName, 
+                        camoColor: selectedCamo, 
+                        unlimitedBoost: useBoost,
+                        isSurvival: true,
+                        matchId: data.matchId
+                    });
+
+                    btnDeploySingle.innerText = 'START MATCH';
+                    btnDeploySingle.disabled = false;
+
+                } catch (err) {
+                    console.log(err);
+                    alert("Network error.");
+                    btnDeploySingle.innerText = 'START MATCH';
+                    btnDeploySingle.disabled = false;
+                }
             });
 
             // 2. Create Room

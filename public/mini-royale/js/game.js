@@ -5,6 +5,88 @@
  */
 
 class MiniMilitiaGame {
+
+        handleSurvivalDeath() {
+        this.gamePaused = true; 
+        const stake = window.soloStake || 100;
+        const respawnCost = Math.round(stake * 0.25);
+        
+        // Update modal text
+        document.getElementById('respawnCostDisplay').innerText = respawnCost;
+        document.getElementById('btnRespawn').innerText = `YES, RESPAWN (₦${respawnCost})`;
+        document.getElementById('respawnModal').style.display = 'flex';
+
+        // Show Respawns Left on Modal (Add a small span to the HTML if it doesn't exist)
+        let respawnLeftEl = document.getElementById('respawnsLeftDisplay');
+        if (!respawnLeftEl) {
+            const modalBox = document.querySelector('#respawnModal > div');
+            const p = document.createElement('p');
+            p.id = 'respawnsLeftDisplay';
+            p.style.cssText = 'color: #facc15; font-size: 14px; font-weight: bold; margin-bottom: 15px;';
+            modalBox.insertBefore(p, modalBox.querySelector('button'));
+            respawnLeftEl = p;
+        }
+        
+        // We will fetch the current respawnsLeft from the server response when clicking
+        // For now, just show a generic message
+        respawnLeftEl.innerText = "Respawns left: Check server..."; 
+
+        document.getElementById('btnRespawn').onclick = async () => {
+            document.getElementById('respawnModal').style.display = 'none';
+            
+            const res = await fetch('/mini-royale/solo/respawn', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ matchId: window.soloMatchId })
+            });
+            const data = await res.json();
+            
+            if (data.success) {
+                // ✅ Update HUD to show new match balance
+                document.getElementById('hudMatchBalance').innerText = '₦' + data.matchBalance.toFixed(2);
+                
+                // ✅ Show respawn countdown on the screen
+                let count = 3;
+                const countdownEl = document.getElementById('hudMatchBalance'); 
+                countdownEl.innerText = `Respawn in ${count}...`;
+                
+                const timer = setInterval(() => {
+                    count--;
+                    countdownEl.innerText = `Respawn in ${count}...`;
+                    if (count <= 0) {
+                        clearInterval(timer);
+                        // Reset player
+                        this.player.hp = 100;
+                        this.player.dead = false;
+                        this.player.x = 400;
+                        this.player.y = 350;
+                        this.gamePaused = false;
+                        countdownEl.innerText = '₦' + data.matchBalance.toFixed(2); 
+                    }
+                }, 1000);
+            } else {
+                alert(data.error); // Show exact error (e.g., "No respawns left" or "Not enough match balance")
+                document.getElementById('btnCashOut').click();
+            }
+        };
+
+        document.getElementById('btnCashOut').onclick = async () => {
+            document.getElementById('respawnModal').style.display = 'none';
+            const res = await fetch('/mini-royale/solo/end', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ matchId: window.soloMatchId })
+            });
+            const data = await res.json();
+            
+            if (data.success) {
+                alert(`Match Over! You earned ₦${data.finalPayout.toFixed(2)}.
+New account balance: ₦${data.newAccountBalance.toFixed(2)}`);
+                window.location.href = '/dashboard.html';
+            }
+        };
+    }
+
   constructor() {
     this.canvas = document.getElementById('gameCanvas');
     this.ctx = this.canvas.getContext('2d');
@@ -66,6 +148,12 @@ class MiniMilitiaGame {
   }
 
   startSinglePlayer(options = {}) {
+
+    this.isSurvival = options.isSurvival || false;
+    if (this.isSurvival) {
+        const hud = document.getElementById('survivalHUD');
+        if (hud) hud.style.display = 'block';
+    }
     this.gameMode = 'singleplayer';
     this.soundEngine.init();
 
@@ -517,6 +605,22 @@ class MiniMilitiaGame {
     
     if (killer === this.player) {
       this.kills++;
+      
+      // ✅ Survival Mode: Send kill to backend and update HUD
+      if (this.isSurvival && window.soloMatchId) {
+          fetch('/mini-royale/solo/kill', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ matchId: window.soloMatchId })
+          }).then(res => res.json()).then(data => {
+              if (data.success) {
+                  const hudM = document.getElementById('hudMatchBalance');
+                  const hudK = document.getElementById('hudKills');
+                  if (hudM) hudM.innerText = '₦' + (data.matchBalance || 0).toFixed(2);
+                  if (hudK) hudK.innerText = data.kills;
+              }
+          }).catch(err => console.error("Kill update error:", err));
+      }
       this.streak++;
       this.soundEngine.playKillDing();
       this.particles.addFloatingText(this.player.x, this.player.y - 40, `+1 KILL (${victim.name})`, '#73d13d', true);
@@ -580,7 +684,8 @@ class MiniMilitiaGame {
         if (headDist < t.headRadius) {
           const isHeadshot = true;
           t.takeDamage(p.damage * 2.0, Math.atan2(p.vy, p.vx), true);
-          p.dead = true;
+          if (this.isSurvival && this.player.hp <= 0 && !this.gamePaused) { this.handleSurvivalDeath(); return; }
+          if (this.player.hp <= 0) p.dead = true;
 
           // Notify server if local player hit a remote player
           if (p.owner === this.player && this.multiplayer.connected && this.multiplayer.remotePlayers.has(t.id)) {
@@ -596,7 +701,8 @@ class MiniMilitiaGame {
           break;
         } else if (bodyDist < t.radius) {
           t.takeDamage(p.damage, Math.atan2(p.vy, p.vx), false);
-          p.dead = true;
+          if (this.isSurvival && this.player.hp <= 0 && !this.gamePaused) { this.handleSurvivalDeath(); return; }
+          if (this.player.hp <= 0) p.dead = true;
 
           if (p.owner === this.player && this.multiplayer.connected && this.multiplayer.remotePlayers.has(t.id)) {
             this.multiplayer.send('player_hit', {

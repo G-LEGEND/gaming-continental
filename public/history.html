@@ -602,15 +602,18 @@
     }
 
     function getAmountSign(tx) {
-      if (tx.type === 'withdraw' || tx.type === 'tournament_registration') return '-';
-      if (tx.type === 'deposit' || tx.type === 'tournament_win' || tx.type === 'bonus') return '+';
-      return '+';
+      // ✅ If the actual amount is negative, show minus
+      if (tx.amount < 0) return '-';
+      // If it's positive, show plus
+      if (tx.amount > 0) return '+';
+      return '';
     }
 
     function getAmountClass(tx) {
-      if (tx.type === 'withdraw' || tx.type === 'tournament_registration') return 'amount-negative';
-      if (tx.type === 'deposit' || tx.type === 'tournament_win' || tx.type === 'bonus') return 'amount-positive';
-      return 'amount-positive';
+      // ✅ If the actual amount is negative, color it red
+      if (tx.amount < 0) return 'amount-negative';
+      if (tx.amount > 0) return 'amount-positive';
+      return '';
     }
 
     function getTypeClass(type) {
@@ -623,7 +626,10 @@
         'bet_placed': 'bet',
         'bet_win': 'bet',
         'bet_lose': 'bet',
-        'bonus': 'deposit'
+        'bonus': 'deposit',
+        'solo_match': 'bet',
+        'multiplayer_match': 'bet',
+        'mini_game': 'bet'
       };
       return typeMap[type] || 'tournament';
     }
@@ -635,7 +641,10 @@
         'tournament_registration': 'Tournament',
         'tournament_win': 'Tournament Win',
         'tournament_lose': 'Tournament',
-        'bonus': 'Bonus'
+        'bonus': 'Bonus',
+        'solo_match': 'Kill & Earn',
+        'multiplayer_match': 'Multiplayer',
+        'mini_game': 'Mini Game'
       };
       return displayMap[type] || type;
     }

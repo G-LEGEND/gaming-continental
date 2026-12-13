@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const User = require("../models/User");
+const History = require("../models/History");
 const mongoose = require("mongoose");
 
 // ✅ NEW DATABASE SCHEMA FOR THE NEW GAME
@@ -49,6 +50,16 @@ router.post("/create", async (req, res) => {
       players: [{ userId, username: user.nickname, kills: 0, isAlive: true }]
     });
 
+    // Log to history
+    await History.create({
+      userId: user._id,
+      type: "multiplayer_match",
+      amount: -stake,
+      description: `Multiplayer Room Created (Room: ${roomCode})`,
+      status: "completed",
+      transactionId: room._id.toString()
+    });
+
     res.json({ message: "Room created", room, newBalance: user.balance });
   } catch (err) {
     res.status(500).json({ error: "Server error", details: err.message });
@@ -72,6 +83,16 @@ router.post("/join", async (req, res) => {
     room.players.push({ userId, username: user.nickname, kills: 0, isAlive: true });
     room.totalPot += room.stake;
     await room.save();
+
+    // Log to history
+    await History.create({
+      userId: user._id,
+      type: "multiplayer_match",
+      amount: -room.stake,
+      description: `Joined Multiplayer Room (Room: ${roomCode})`,
+      status: "completed",
+      transactionId: room._id.toString()
+    });
 
     res.json({ message: "Joined room", room, newBalance: user.balance });
   } catch (err) {
@@ -195,6 +216,19 @@ router.post("/end/:roomCode", async (req, res) => {
     }
 
     await room.save();
+    
+    // Log payouts to history for all winners
+    for (const payout of payouts) {
+      await History.create({
+        userId: payout.userId,
+        type: "multiplayer_match",
+        amount: payout.amount,
+        description: `Multiplayer Match Payout (Position: ${payout.position})`,
+        status: "won",
+        transactionId: room._id.toString()
+      });
+    }
+
     res.json({ message: "Game settled", payouts, room });
   } catch (err) {
     res.status(500).json({ error: "Server error", details: err.message });
