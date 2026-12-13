@@ -68,7 +68,7 @@ class MiniMilitiaGame {
                     }
                 }, 1000);
             } else {
-                alert(data.error); // Show exact error (e.g., "No respawns left" or "Not enough match balance")
+                showGameAlert(data.error); // Show exact error (e.g., "No respawns left" or "Not enough match balance")
                 document.getElementById('btnCashOut').click();
             }
         };
@@ -83,7 +83,7 @@ class MiniMilitiaGame {
             const data = await res.json();
             
             if (data.success) {
-                alert(`Match Over! You earned ₦${data.finalPayout.toFixed(2)}.
+                showGameAlert(`Match Over! You earned ₦${data.finalPayout.toFixed(2)}.
 New account balance: ₦${data.newAccountBalance.toFixed(2)}`);
                 window.location.href = '/mini-royale/index.html';
             }
