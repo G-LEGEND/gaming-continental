@@ -202,14 +202,254 @@
     </div>
   </div>
 
-  <script src="js/audio.js"></script>
-  <script src="js/weapons.js"></script>
-  <script src="js/particles.js"></script>
-  <script src="js/map.js"></script>
-  <script src="js/entities.js"></script>
-  <script src="js/ai.js"></script>
-  <script src="js/multiplayer.js"></script>
-  <script src="js/game.js"></script>
+  <script src="js/audio.js">
+    // ✅ Custom Alert Functions
+    let isAlertOpen = false;
+    let alertMessage = '';
+    let alertTitle = '';
+
+    function showGameAlert(message, title = "NOTICE") {
+        document.getElementById('gameAlertTitle').innerText = title;
+        document.getElementById('gameAlertMessage').innerText = message;
+        document.getElementById('gameAlertModal').style.display = 'flex';
+        isAlertOpen = true;
+        alertMessage = message;
+        alertTitle = title;
+    }
+
+    function closeGameAlert() {
+        document.getElementById('gameAlertModal').style.display = 'none';
+        isAlertOpen = false;
+    }
+
+  
+    // ✅ Keep alert visible on screen rotation
+    window.addEventListener('orientationchange', () => {
+        if (isAlertOpen) {
+            setTimeout(() => {
+                document.getElementById('gameAlertModal').style.display = 'flex';
+            }, 300);
+        }
+    });
+
+  </script>
+  <script src="js/weapons.js">
+    // ✅ Custom Alert Functions
+    let isAlertOpen = false;
+    let alertMessage = '';
+    let alertTitle = '';
+
+    function showGameAlert(message, title = "NOTICE") {
+        document.getElementById('gameAlertTitle').innerText = title;
+        document.getElementById('gameAlertMessage').innerText = message;
+        document.getElementById('gameAlertModal').style.display = 'flex';
+        isAlertOpen = true;
+        alertMessage = message;
+        alertTitle = title;
+    }
+
+    function closeGameAlert() {
+        document.getElementById('gameAlertModal').style.display = 'none';
+        isAlertOpen = false;
+    }
+
+  
+    // ✅ Keep alert visible on screen rotation
+    window.addEventListener('orientationchange', () => {
+        if (isAlertOpen) {
+            setTimeout(() => {
+                document.getElementById('gameAlertModal').style.display = 'flex';
+            }, 300);
+        }
+    });
+
+  </script>
+  <script src="js/particles.js">
+    // ✅ Custom Alert Functions
+    let isAlertOpen = false;
+    let alertMessage = '';
+    let alertTitle = '';
+
+    function showGameAlert(message, title = "NOTICE") {
+        document.getElementById('gameAlertTitle').innerText = title;
+        document.getElementById('gameAlertMessage').innerText = message;
+        document.getElementById('gameAlertModal').style.display = 'flex';
+        isAlertOpen = true;
+        alertMessage = message;
+        alertTitle = title;
+    }
+
+    function closeGameAlert() {
+        document.getElementById('gameAlertModal').style.display = 'none';
+        isAlertOpen = false;
+    }
+
+  
+    // ✅ Keep alert visible on screen rotation
+    window.addEventListener('orientationchange', () => {
+        if (isAlertOpen) {
+            setTimeout(() => {
+                document.getElementById('gameAlertModal').style.display = 'flex';
+            }, 300);
+        }
+    });
+
+  </script>
+  <script src="js/map.js">
+    // ✅ Custom Alert Functions
+    let isAlertOpen = false;
+    let alertMessage = '';
+    let alertTitle = '';
+
+    function showGameAlert(message, title = "NOTICE") {
+        document.getElementById('gameAlertTitle').innerText = title;
+        document.getElementById('gameAlertMessage').innerText = message;
+        document.getElementById('gameAlertModal').style.display = 'flex';
+        isAlertOpen = true;
+        alertMessage = message;
+        alertTitle = title;
+    }
+
+    function closeGameAlert() {
+        document.getElementById('gameAlertModal').style.display = 'none';
+        isAlertOpen = false;
+    }
+
+  
+    // ✅ Keep alert visible on screen rotation
+    window.addEventListener('orientationchange', () => {
+        if (isAlertOpen) {
+            setTimeout(() => {
+                document.getElementById('gameAlertModal').style.display = 'flex';
+            }, 300);
+        }
+    });
+
+  </script>
+  <script src="js/entities.js">
+    // ✅ Custom Alert Functions
+    let isAlertOpen = false;
+    let alertMessage = '';
+    let alertTitle = '';
+
+    function showGameAlert(message, title = "NOTICE") {
+        document.getElementById('gameAlertTitle').innerText = title;
+        document.getElementById('gameAlertMessage').innerText = message;
+        document.getElementById('gameAlertModal').style.display = 'flex';
+        isAlertOpen = true;
+        alertMessage = message;
+        alertTitle = title;
+    }
+
+    function closeGameAlert() {
+        document.getElementById('gameAlertModal').style.display = 'none';
+        isAlertOpen = false;
+    }
+
+  
+    // ✅ Keep alert visible on screen rotation
+    window.addEventListener('orientationchange', () => {
+        if (isAlertOpen) {
+            setTimeout(() => {
+                document.getElementById('gameAlertModal').style.display = 'flex';
+            }, 300);
+        }
+    });
+
+  </script>
+  <script src="js/ai.js">
+    // ✅ Custom Alert Functions
+    let isAlertOpen = false;
+    let alertMessage = '';
+    let alertTitle = '';
+
+    function showGameAlert(message, title = "NOTICE") {
+        document.getElementById('gameAlertTitle').innerText = title;
+        document.getElementById('gameAlertMessage').innerText = message;
+        document.getElementById('gameAlertModal').style.display = 'flex';
+        isAlertOpen = true;
+        alertMessage = message;
+        alertTitle = title;
+    }
+
+    function closeGameAlert() {
+        document.getElementById('gameAlertModal').style.display = 'none';
+        isAlertOpen = false;
+    }
+
+  
+    // ✅ Keep alert visible on screen rotation
+    window.addEventListener('orientationchange', () => {
+        if (isAlertOpen) {
+            setTimeout(() => {
+                document.getElementById('gameAlertModal').style.display = 'flex';
+            }, 300);
+        }
+    });
+
+  </script>
+  <script src="js/multiplayer.js">
+    // ✅ Custom Alert Functions
+    let isAlertOpen = false;
+    let alertMessage = '';
+    let alertTitle = '';
+
+    function showGameAlert(message, title = "NOTICE") {
+        document.getElementById('gameAlertTitle').innerText = title;
+        document.getElementById('gameAlertMessage').innerText = message;
+        document.getElementById('gameAlertModal').style.display = 'flex';
+        isAlertOpen = true;
+        alertMessage = message;
+        alertTitle = title;
+    }
+
+    function closeGameAlert() {
+        document.getElementById('gameAlertModal').style.display = 'none';
+        isAlertOpen = false;
+    }
+
+  
+    // ✅ Keep alert visible on screen rotation
+    window.addEventListener('orientationchange', () => {
+        if (isAlertOpen) {
+            setTimeout(() => {
+                document.getElementById('gameAlertModal').style.display = 'flex';
+            }, 300);
+        }
+    });
+
+  </script>
+  <script src="js/game.js">
+    // ✅ Custom Alert Functions
+    let isAlertOpen = false;
+    let alertMessage = '';
+    let alertTitle = '';
+
+    function showGameAlert(message, title = "NOTICE") {
+        document.getElementById('gameAlertTitle').innerText = title;
+        document.getElementById('gameAlertMessage').innerText = message;
+        document.getElementById('gameAlertModal').style.display = 'flex';
+        isAlertOpen = true;
+        alertMessage = message;
+        alertTitle = title;
+    }
+
+    function closeGameAlert() {
+        document.getElementById('gameAlertModal').style.display = 'none';
+        isAlertOpen = false;
+    }
+
+  
+    // ✅ Keep alert visible on screen rotation
+    window.addEventListener('orientationchange', () => {
+        if (isAlertOpen) {
+            setTimeout(() => {
+                document.getElementById('gameAlertModal').style.display = 'flex';
+            }, 300);
+        }
+    });
+
+  </script>
 
   <script>
     window.game = null;
@@ -402,7 +642,7 @@
                 const useBoost = soloUnlimitedBoost.checked;
                 const currentUser = localStorage.getItem('userId');
 
-                if (!currentUser) { alert("You must be logged in to play."); return; }
+                if (!currentUser) { showGameAlert("You must be logged in to play."); return; }
 
                 btnDeploySingle.innerText = 'STARTING MATCH...';
                 btnDeploySingle.disabled = true;
@@ -416,7 +656,7 @@
                     const data = await res.json();
 
                     if (data.error) {
-                        alert("Error: " + data.error);
+                        showGameAlert("Error: " + data.error);
                         btnDeploySingle.innerText = 'START MATCH';
                         btnDeploySingle.disabled = false;
                         return;
@@ -449,7 +689,7 @@
 
                 } catch (err) {
                     console.log(err);
-                    alert("Network error.");
+                    showGameAlert("Network error.");
                     btnDeploySingle.innerText = 'START MATCH';
                     btnDeploySingle.disabled = false;
                 }
@@ -467,7 +707,7 @@
                 window.currentRoomCode = roomCode;
                 const currentUser = localStorage.getItem('userId');
 
-                if (!currentUser) { alert("You must be logged in to play."); return; }
+                if (!currentUser) { showGameAlert("You must be logged in to play."); return; }
 
                 btnDeployCreate.innerText = 'CREATING ROOM...';
                 btnDeployCreate.disabled = true;
@@ -481,7 +721,7 @@
                     const data = await res.json();
                     
                     if (data.error) {
-                        alert("DB Error: " + data.error);
+                        showGameAlert("DB Error: " + data.error);
                         btnDeployCreate.innerText = 'CREATE ROOM & DEPLOY';
                         btnDeployCreate.disabled = false;
                         return;
@@ -501,7 +741,7 @@
                         userId: currentUser,
                         mapId: mapId
                     }, (success, wsData) => {
-                        if (!success) { alert("Failed to connect to WebSocket server."); return; }
+                        if (!success) { showGameAlert("Failed to connect to WebSocket server."); return; }
                     });
 
                     document.getElementById('lobbyRoomCode').textContent = data.room.roomCode;
@@ -514,7 +754,7 @@
 
                 } catch (err) {
                     console.log(err);
-                    alert("Network error.");
+                    showGameAlert("Network error.");
                     btnDeployCreate.innerText = 'CREATE ROOM & DEPLOY';
                     btnDeployCreate.disabled = false;
                 }
@@ -526,8 +766,8 @@
                 const roomCode = joinRoomCodeInput.value.trim().toUpperCase();
                 const currentUser = localStorage.getItem('userId');
 
-                if (!roomCode) { alert('Please enter a Room Code to join!'); return; }
-                if (!currentUser) { alert("You must be logged in to play."); return; }
+                if (!roomCode) { showGameAlert('Please enter a Room Code to join!'); return; }
+                if (!currentUser) { showGameAlert("You must be logged in to play."); return; }
 
                 window.currentRoomCode = roomCode;
                 btnDeployJoin.innerText = 'JOINING ROOM...';
@@ -542,7 +782,7 @@
                     const data = await res.json();
 
                     if (data.error) {
-                        alert("DB Error: " + data.error);
+                        showGameAlert("DB Error: " + data.error);
                         btnDeployJoin.innerText = 'JOIN MATCH & DEPLOY';
                         btnDeployJoin.disabled = false;
                         return;
@@ -555,7 +795,7 @@
                         camoColor: selectedCamo,
                         userId: currentUser
                     }, (success, wsData) => {
-                        if (!success) { alert("Failed to connect to game server."); }
+                        if (!success) { showGameAlert("Failed to connect to game server."); }
                     });
 
                     document.getElementById('lobbyRoomCode').textContent = data.room.roomCode;
@@ -568,7 +808,7 @@
 
                 } catch(err) {
                     console.log(err);
-                    alert("Network error.");
+                    showGameAlert("Network error.");
                     btnDeployJoin.innerText = 'JOIN MATCH & DEPLOY';
                     btnDeployJoin.disabled = false;
                 }
@@ -595,7 +835,7 @@
                             const notReady = checkData.room.players.filter(p => !p.ready);
                             if (notReady.length > 0) {
                                 const names = notReady.map(p => p.username).join(', ');
-                                alert(`Waiting for ${names} to click READY!`);
+                                showGameAlert(`Waiting for ${names} to click READY!`);
                                 return;
                             }
                         }
@@ -622,7 +862,7 @@
                             window.game.startMultiplayer(window.game.multiplayer.roomSettings, { name: playerName, camoColor: camoColor });
                         });
                     } else {
-                        alert("Error: Not connected to game server.");
+                        showGameAlert("Error: Not connected to game server.");
                     }
                 });
             }
@@ -683,6 +923,36 @@
         else if (doc.webkitRequestFullscreen) doc.webkitRequestFullscreen();
         if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
     }
+  
+    // ✅ Custom Alert Functions
+    let isAlertOpen = false;
+    let alertMessage = '';
+    let alertTitle = '';
+
+    function showGameAlert(message, title = "NOTICE") {
+        document.getElementById('gameAlertTitle').innerText = title;
+        document.getElementById('gameAlertMessage').innerText = message;
+        document.getElementById('gameAlertModal').style.display = 'flex';
+        isAlertOpen = true;
+        alertMessage = message;
+        alertTitle = title;
+    }
+
+    function closeGameAlert() {
+        document.getElementById('gameAlertModal').style.display = 'none';
+        isAlertOpen = false;
+    }
+
+  
+    // ✅ Keep alert visible on screen rotation
+    window.addEventListener('orientationchange', () => {
+        if (isAlertOpen) {
+            setTimeout(() => {
+                document.getElementById('gameAlertModal').style.display = 'flex';
+            }, 300);
+        }
+    });
+
   </script>
 
   <div id="mobile-actions" style="position: fixed; bottom: 40px; right: 10px; display: flex; flex-direction: column; gap: 10px; z-index: 9999;">
@@ -690,5 +960,15 @@
       <button id="btnReload" class="action-btn" style="width: 50px; height: 50px; border-radius: 50%; background: rgba(18, 28, 20, 0.8); border: 2px solid #faad14; color: #faad14; font-weight: bold; font-size: 11px; touch-action: manipulation;">R<br><span style="font-size:10px">Reload</span></button>
       <button id="btnGrenade" class="action-btn" style="width: 50px; height: 50px; border-radius: 50%; background: rgba(18, 28, 20, 0.8); border: 2px solid #faad14; color: #faad14; font-weight: bold; font-size: 11px; touch-action: manipulation;">G<br><span style="font-size:10px">Bomb</span></button>
   </div>
+
+  <!-- ✅ CUSTOM GAME ALERT MODAL -->
+  <div id="gameAlertModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 30000; justify-content: center; align-items: center; backdrop-filter: blur(4px);">
+    <div style="background: #111; border: 2px solid #facc15; border-radius: 16px; padding: 30px; width: 90%; max-width: 400px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+      <h2 id="gameAlertTitle" style="color: #facc15; font-size: 24px; margin-bottom: 15px; font-weight: 900; text-transform: uppercase;">NOTICE</h2>
+      <p id="gameAlertMessage" style="color: #ccc; font-size: 16px; margin-bottom: 25px; line-height: 1.5;">Message goes here.</p>
+      <button onclick="closeGameAlert()" style="background: linear-gradient(135deg, #4f46e5, #7c3aed); color: white; border: none; padding: 14px 30px; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; width: 100%; box-shadow: 0 4px 15px rgba(79, 70, 229, 0.3);">OK</button>
+    </div>
+  </div>
+
 </body>
 </html>
