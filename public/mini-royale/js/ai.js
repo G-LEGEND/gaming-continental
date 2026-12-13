@@ -52,7 +52,18 @@ class BotController {
     const s = this.soldier;
     const player = game.player;
 
-    // 1. Check if wounded and nearby health pack exists
+    // 1. Check if out of ammo and nearby weapon exists
+    const outOfAmmo = s.currentWeapon.currentMag <= 0 && s.currentWeapon.reserve <= 0;
+    if (outOfAmmo) {
+      const nearestWeapon = this.findNearestPickup(game.map, 'weapon');
+      if (nearestWeapon) {
+        this.target = nearestWeapon;
+        this.state = 'seek_weapon';
+        return;
+      }
+    }
+
+    // 2. Check if wounded and nearby health pack exists
     if (s.hp < 40) {
       const nearestHealth = this.findNearestPickup(game.map, 'health');
       if (nearestHealth && Math.hypot(nearestHealth.x - s.x, nearestHealth.y - s.y) < 600) {
@@ -140,7 +151,7 @@ class BotController {
         s.throwGrenade(game.particles, window.soundEngine);
       }
 
-    } else if (this.state === 'seek_health' && this.target) {
+    } else if ((this.state === 'seek_health' || this.state === 'seek_weapon') && this.target) {
       const dx = this.target.x - s.x;
       const dy = this.target.y - s.y;
 
@@ -149,6 +160,9 @@ class BotController {
 
       if (dy < -30 && s.nitro > 15) {
         s.input.up = true;
+      } else if (dy > 30 && s.nitro > 15) {
+        // Drop down to get the weapon (if it's below)
+        // Note: We don't have a down button, but falling is fine.
       }
 
       this.aimTargetAngle = Math.atan2(dy, dx);

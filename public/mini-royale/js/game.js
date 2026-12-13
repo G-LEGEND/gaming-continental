@@ -29,7 +29,7 @@ class MiniMilitiaGame {
         
         // We will fetch the current respawnsLeft from the server response when clicking
         // For now, just show a generic message
-        respawnLeftEl.innerText = "Respawns left: Check server..."; 
+        respawnLeftEl.innerText = "Respawns left: " + this.respawnsLeft; 
 
         document.getElementById('btnRespawn').onclick = async () => {
             document.getElementById('respawnModal').style.display = 'none';
@@ -44,6 +44,9 @@ class MiniMilitiaGame {
             if (data.success) {
                 // ✅ Update HUD to show new match balance
                 document.getElementById('hudMatchBalance').innerText = '₦' + data.matchBalance.toFixed(2);
+                
+                // ✅ Decrease respawns left
+                this.respawnsLeft--;
                 
                 // ✅ Show respawn countdown on the screen
                 let count = 3;
@@ -82,7 +85,7 @@ class MiniMilitiaGame {
             if (data.success) {
                 alert(`Match Over! You earned ₦${data.finalPayout.toFixed(2)}.
 New account balance: ₦${data.newAccountBalance.toFixed(2)}`);
-                window.location.href = '/dashboard.html';
+                window.location.href = '/mini-royale/index.html';
             }
         };
     }
@@ -150,6 +153,9 @@ New account balance: ₦${data.newAccountBalance.toFixed(2)}`);
   startSinglePlayer(options = {}) {
 
     this.isSurvival = options.isSurvival || false;
+    if (this.isSurvival) {
+        this.respawnsLeft = 3; // ✅ Start with 3
+    }
     if (this.isSurvival) {
         const hud = document.getElementById('survivalHUD');
         if (hud) hud.style.display = 'block';
