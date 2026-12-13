@@ -129,7 +129,7 @@ class Soldier {
     }
   }
 
-  respawn(spawnPos) {
+    respawn(spawnPos) {
     this.x = spawnPos.x;
     this.y = spawnPos.y;
     this.vx = 0;
@@ -140,11 +140,13 @@ class Soldier {
     this.reloading = false;
     this.grenades = 3;
 
-    // Replenish ammo
-    for (const w of this.weapons) {
-      w.currentMag = w.magSize;
-      w.reserve = w.maxReserve;
-    }
+    // ✅ Reset weapons back to default and fully load them
+    const defaultPrimary = this.defaultPrimaryWeapon || 'M4';
+    this.weapons = [
+      { ...WEAPONS[defaultPrimary], currentMag: WEAPONS[defaultPrimary].magSize, reserve: WEAPONS[defaultPrimary].maxReserve },
+      { ...WEAPONS['PISTOL'], currentMag: WEAPONS['PISTOL'].magSize, reserve: WEAPONS['PISTOL'].maxReserve }
+    ];
+    this.activeWeaponIndex = 0;
   }
 
   update(dt, map, particles, soundEngine) {

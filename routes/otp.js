@@ -59,6 +59,10 @@ router.post("/verify", async (req, res) => {
 
   if (storedData.code === otp) {
     otpStore.delete(email);
+    
+    // ✅ Mark user as verified in the database
+    await User.findOneAndUpdate({ email }, { isVerified: true });
+    
     res.json({ success: true, message: "OTP verified" });
   } else {
     res.status(400).json({ error: "Invalid OTP" });

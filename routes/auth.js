@@ -60,26 +60,15 @@ router.post("/register", async (req, res) => {
       points: 0,
       isAdmin: false,
       status: "active",
+      isVerified: false // ✅ Default unverified
     });
     await user.save();
 
-    const token = createToken(user);
-
+    // ✅ DO NOT SEND TOKEN. Just return success.
     res.json({
-      token,
-      user: {
-        _id: user._id,
-        nickname: user.nickname,
-        email: user.email,
-        balance: user.balance,
-        points: user.points,
-        isAdmin: user.isAdmin,
-        status: user.status,
-        firstName: user.firstName || "",
-        lastName: user.lastName || "",
-        accountNumber: user.accountNumber || "",
-        bankName: user.bankName || "",
-      },
+      success: true,
+      message: "Account created. Please verify your email.",
+      userId: user._id
     });
   } catch (err) {
     console.error("Registration error:", err);
@@ -100,7 +89,6 @@ router.post("/login", async (req, res) => {
       return res.status(400).json({ error: "User not found" });
     }
 
-    // ✅ Block BEFORE password check to avoid leaking valid passwords
     const blocked = checkBlockedStatus(user);
     if (blocked.blocked) {
       return res.status(403).json({ error: blocked.message });
@@ -111,10 +99,9 @@ router.post("/login", async (req, res) => {
       return res.status(400).json({ error: "Invalid credentials" });
     }
 
-    // ✅ Double-check after password match (in case status changed mid-request)
-    const blocked2 = checkBlockedStatus(user);
-    if (blocked2.blocked) {
-      return res.status(403).json({ error: blocked2.message });
+    // ✅ CHECK IF VERIFIED
+    if (!user.isVerified) {
+      return res.status(403).json({ error: "Please verify your email first.", needsVerification: true });
     }
 
     const token = createToken(user);
@@ -157,7 +144,6 @@ router.get("/me", async (req, res) => {
       return res.status(404).json({ error: "User not found" });
     }
 
-    // ✅ Reject banned/suspended tokens even if JWT is valid
     const blocked = checkBlockedStatus(user);
     if (blocked.blocked) {
       return res.status(403).json({ error: blocked.message, status: user.status });

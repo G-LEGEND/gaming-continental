@@ -100,6 +100,8 @@
 
   <script>
     const API_BASE = window.location.origin;
+    let pendingEmail = "";
+    let pendingPassword = "";
 
     document.getElementById("registerForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -139,21 +141,22 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Registration failed");
 
-        // ✅ ACCOUNT CREATED. NOW SEND OTP.
+        pendingEmail = email.toLowerCase();
+        pendingPassword = password;
+
         msg.textContent = "Account created! Sending OTP to your email...";
         msg.className = "message";
 
         const otpRes = await fetch(`${API_BASE}/auth/otp/send`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: email.toLowerCase() })
+          body: JSON.stringify({ email: pendingEmail })
         });
 
         if (!otpRes.ok) {
             throw new Error("Failed to send OTP. Please check your email address.");
         }
 
-        // Hide registration fields and show OTP input
         document.getElementById("nicknameGroup").style.display = "none";
         document.getElementById("emailGroup").style.display = "none";
         document.getElementById("passGroup").style.display = "none";
@@ -165,7 +168,6 @@
         msg.textContent = "OTP sent! Check your email.";
         msg.className = "message success";
 
-        // Handle OTP Verification
         document.getElementById("verifyOtpBtn").onclick = async () => {
             const otp = document.getElementById("otpInput").value.trim();
             if (!otp) return;
@@ -176,16 +178,16 @@
             const verifyRes = await fetch(`${API_BASE}/auth/otp/verify`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email: email.toLowerCase(), otp })
+                body: JSON.stringify({ email: pendingEmail, otp })
             });
             const verifyData = await verifyRes.json();
             
             if (verifyData.success) {
-                // Log them in automatically after OTP
+                // ✅ Now we can log them in securely
                 const loginRes = await fetch(`${API_BASE}/auth/login`, {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ email: email.toLowerCase(), password }),
+                  body: JSON.stringify({ email: pendingEmail, password: pendingPassword }),
                 });
 
                 const loginData = await loginRes.json();
@@ -196,6 +198,9 @@
                     localStorage.setItem("userEmail", loginData.user.email);
                     localStorage.setItem("nickname", loginData.user.nickname || "");
                     
+                    document.cookie = `token=${loginData.token}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax; Secure`;
+                    document.cookie = `userId=${loginData.user._id}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax; Secure`;
+
                     msg.textContent = "Account verified! Redirecting...";
                     msg.className = "message success";
 
