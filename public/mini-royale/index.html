@@ -9,6 +9,14 @@
   <meta name="theme-color" content="#0b1a2f">
 </head>
 <body>
+
+  <!-- MATCH START COUNTDOWN -->
+  <div id="countdownOverlay" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 20000; justify-content: center; align-items: center; flex-direction: column; color: white;">
+    <div id="countdownTitle" style="font-size: 24px; font-weight: bold; color: #facc15; margin-bottom: 20px; text-align: center;">GET READY!</div>
+    <div id="countdownSubtitle" style="font-size: 16px; color: #ccc; margin-bottom: 40px; text-align: center;">Rotate your phone.<br>They will be behind you.</div>
+    <div id="countdownNumber" style="font-size: 120px; font-weight: 900; color: #22c55e; text-shadow: 0 0 20px rgba(34, 197, 94, 0.5);">3</div>
+  </div>
+
   <!-- ✅ Floating Back Button for PWA -->
   <button id="goBackBtn" onclick="window.location.href='/dashboard.html'" style="position: fixed; top: 10px; right: 10px; z-index: 10000; background: rgba(0,0,0,0.6); color: white; border: 1px solid rgba(255,255,255,0.3); padding: 8px 12px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; backdrop-filter: blur(5px);">
     ⬅ Back
@@ -426,12 +434,14 @@
                     window.game.map.loadMap(trainingMapId); 
                     
                     // Start the game with survival mode enabled
-                    window.game.startSinglePlayer({ 
-                        playerName: playerName, 
-                        camoColor: selectedCamo, 
-                        unlimitedBoost: useBoost,
-                        isSurvival: true,
-                        matchId: data.matchId
+                    startMatchCountdown(() => {
+                        window.game.startSinglePlayer({ 
+                            playerName: playerName, 
+                            camoColor: selectedCamo, 
+                            unlimitedBoost: useBoost,
+                            isSurvival: true,
+                            matchId: data.matchId
+                        });
                     });
 
                     btnDeploySingle.innerText = 'START MATCH';
@@ -607,8 +617,10 @@
 
                     // ✅ Send start_match to reset timer
                     if (window.game && window.game.multiplayer && window.game.multiplayer.connected) {
-                        window.game.multiplayer.send('start_match', {});
-                        window.game.startMultiplayer(window.game.multiplayer.roomSettings, { name: playerName, camoColor: camoColor });
+                        startMatchCountdown(() => {
+                            window.game.multiplayer.send('start_match', {});
+                            window.game.startMultiplayer(window.game.multiplayer.roomSettings, { name: playerName, camoColor: camoColor });
+                        });
                     } else {
                         alert("Error: Not connected to game server.");
                     }
@@ -635,6 +647,34 @@
             goLobbyBtn.addEventListener('click', () => { window.location.reload(); });
         }, 500);
     });
+
+    
+    function startMatchCountdown(callback) {
+        const overlay = document.getElementById('countdownOverlay');
+        const numEl = document.getElementById('countdownNumber');
+        const titleEl = document.getElementById('countdownTitle');
+        const subEl = document.getElementById('countdownSubtitle');
+        
+        overlay.style.display = 'flex';
+        numEl.innerText = '3';
+        titleEl.innerText = 'GET READY!';
+        
+        let count = 3;
+        const timer = setInterval(() => {
+            count--;
+            if (count > 0) {
+                numEl.innerText = count;
+            } else if (count === 0) {
+                numEl.innerText = 'GO!';
+                numEl.style.color = '#facc15';
+            } else {
+                clearInterval(timer);
+                overlay.style.display = 'none';
+                numEl.style.color = '#22c55e';
+                callback(); // Start the actual game
+            }
+        }, 1000);
+    }
 
     function goFullscreen() {
         if (document.fullscreenElement || document.webkitFullscreenElement) return;
