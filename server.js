@@ -251,6 +251,7 @@ const withdrawRoutes = require("./routes/withdraw");
 const gameRoutes = require("./routes/game");
 const miniRoutes = require("./routes/mini");
 const miniRoyaleRoutes = require("./routes/mini-royale");
+const otpRoutes = require("./routes/otp");
 const soloRoutes = require("./routes/solo");
 const supportRoutes = require("./routes/support");
 const paystackRoutes = require("./routes/paystack"); // ✅ ADDED PAYSTACK
@@ -269,6 +270,7 @@ app.use("/paystack", paystackRoutes);
 app.use("/support", supportRoutes);
 app.use("/mini", miniRoutes);
 app.use("/mini-royale", miniRoyaleRoutes);
+app.use("/auth/otp", otpRoutes);
 app.use("/mini-royale/solo", soloRoutes);
 
 app.use("/admin/livestream", livestreamRoutes);

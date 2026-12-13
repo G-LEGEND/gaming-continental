@@ -4,53 +4,92 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Gaming Continental - Register</title>
-  <link rel="stylesheet" href="/style.css" />
+  
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0b1a2f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="/logo-192.png">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; color: #333; line-height: 1.5; }
+    .center { display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+    .card { width: 100%; max-width: 400px; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border-radius: 20px; padding: 32px 28px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); }
+    .card h2 { text-align: center; margin-bottom: 8px; color: #2d3748; font-size: 1.8rem; font-weight: 700; }
+    .card > p { text-align: center; color: #718096; margin-bottom: 32px; font-size: 1rem; }
+    #registerForm { display: flex; flex-direction: column; gap: 20px; }
+    .form-group { display: flex; flex-direction: column; gap: 8px; }
+    .form-label { font-weight: 600; color: #2d3748; font-size: 0.9rem; }
+    .form-input { padding: 16px 20px; border: 2px solid #e2e8f0; border-radius: 12px; font-size: 1rem; background: white; transition: all 0.3s ease; width: 100%; }
+    .form-input:focus { outline: none; border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); }
+    .form-input::placeholder { color: #a0aec0; }
+    .submit-btn { padding: 18px 24px; background: linear-gradient(135deg, #4f46e5, #7c3aed); color: white; border: none; border-radius: 12px; font-weight: 700; font-size: 1.1rem; cursor: pointer; transition: all 0.3s ease; box-shadow: 0 4px 15px rgba(79, 70, 229, 0.3); margin-top: 8px; }
+    .submit-btn:active { transform: translateY(2px); box-shadow: 0 2px 8px rgba(79, 70, 229, 0.3); }
+    .submit-btn:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+    .register-link { text-align: center; margin-top: 24px; font-size: 0.95rem; color: #718096; }
+    .register-link a { color: #4f46e5; font-weight: 700; text-decoration: none; transition: color 0.3s ease; }
+    .message { text-align: center; margin-top: 16px; font-size: 0.95rem; font-weight: 600; padding: 12px 16px; border-radius: 12px; transition: all 0.3s ease; }
+    .message.success { background: #d1fae5; color: #065f46; border: 2px solid #a7f3d0; }
+    .message.error { background: #fee2e2; color: #dc2626; border: 2px solid #fecaca; }
+    .loading { position: relative; pointer-events: none; }
+    .loading::after { content: ''; position: absolute; top: 50%; left: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border: 2px solid transparent; border-top: 2px solid #ffffff; border-radius: 50%; animation: spin 1s linear infinite; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    .brand { text-align: center; margin-bottom: 32px; }
+    .gamepad-icon { width: 80px; height: 50px; background: linear-gradient(135deg, #4f46e5, #7c3aed); border-radius: 25px; margin: 0 auto 12px; position: relative; box-shadow: 0 6px 15px rgba(79, 70, 229, 0.3); }
+    .gamepad-icon::before { content: ''; position: absolute; width: 16px; height: 6px; background: white; border-radius: 2px; top: 22px; left: 14px; box-shadow: 5px -5px 0 -2px white, 5px 5px 0 -2px white; }
+    .gamepad-icon::after { content: ''; position: absolute; width: 6px; height: 6px; background: white; border-radius: 50%; top: 22px; right: 14px; box-shadow: -6px -6px 0 0 white, -6px 6px 0 0 white, -12px 0 0 0 white; }
+    .brand-text { font-size: 1.5rem; font-weight: 700; color: #2d3748; margin-bottom: 4px; }
+    .brand-tagline { color: #718096; font-size: 0.9rem; }
+    @media (max-width: 480px) { .card { padding: 24px 20px; margin: 0 16px; } .card h2 { font-size: 1.6rem; } .form-input { padding: 14px 16px; } .submit-btn { padding: 16px 20px; font-size: 1rem; } }
+  </style>
 </head>
 <body>
-  <!-- ✅ Simple mobile nav -->
-  <header class="nav">
-    <a href="/index.html">Home</a>
-    <a href="/tournament.html">Tournament</a>
-    <a href="/livescores.html">Livescores</a>
-    <a href="/deposit.html">Deposit</a>
-    <a href="/withdraw.html">Withdraw</a>
-  </header>
-
-  <main class="auth-container">
-    <div class="auth-card">
-      <div class="auth-header">
-        <div class="auth-icon">🎮</div>
-        <div class="auth-title">Join Gaming Continental</div>
-        <div class="auth-subtitle">Create your account and start winning</div>
+  <main class="center">
+    <div class="card">
+      <div class="brand">
+        <div class="gamepad-icon"></div>
+        <div class="brand-text">Gaming Continental</div>
+        <div class="brand-tagline">Play. Compete. Win.</div>
       </div>
 
+      <h2>Join Us</h2>
+      <p>Create your account and start winning</p>
+
       <form id="registerForm">
-        <div class="form-group">
+        <div class="form-group" id="nicknameGroup">
           <label class="form-label" for="nickname">Nickname</label>
-          <input type="text" id="nickname" name="nickname" class="form-input" placeholder="Enter your gaming nickname" required />
+          <input type="text" id="nickname" class="form-input" placeholder="Enter your gaming nickname" required />
         </div>
 
-        <div class="form-group">
+        <div class="form-group" id="emailGroup">
           <label class="form-label" for="regEmail">Email Address</label>
-          <input type="email" id="regEmail" name="email" class="form-input" placeholder="Enter your email" required />
+          <input type="email" id="regEmail" class="form-input" placeholder="Enter your email" required />
         </div>
 
-        <div class="form-group">
+        <div class="form-group" id="passGroup">
           <label class="form-label" for="regPassword">Password</label>
-          <input type="password" id="regPassword" name="password" class="form-input" placeholder="Create a strong password" required />
+          <input type="password" id="regPassword" class="form-input" placeholder="Create a strong password" required />
         </div>
 
-        <div class="form-group">
+        <div class="form-group" id="confirmGroup">
           <label class="form-label" for="regConfirm">Confirm Password</label>
-          <input type="password" id="regConfirm" name="confirmPassword" class="form-input" placeholder="Repeat your password" required />
+          <input type="password" id="regConfirm" class="form-input" placeholder="Repeat your password" required />
         </div>
 
-        <button type="submit" class="btn btn-primary" id="submitBtn">
+        <button type="submit" class="submit-btn" id="submitBtn">
           Create Account
         </button>
       </form>
 
-      <div class="auth-link">
+      <div id="otpSection" style="display: none; margin-top: 15px; background: rgba(0,0,0,0.05); padding: 15px; border-radius: 10px;">
+        <label class="form-label" for="otpInput">Enter OTP Code (Sent to Email)</label>
+        <input type="text" id="otpInput" class="form-input" placeholder="123456" maxlength="6" style="text-align: center; letter-spacing: 5px; font-size: 20px;" />
+        <button type="button" id="verifyOtpBtn" class="submit-btn" style="margin-top: 10px; background: linear-gradient(135deg, #10b981, #059669);">Verify & Complete</button>
+      </div>
+
+      <div class="register-link">
         Already have an account?
         <a href="/index.html">Sign In</a>
       </div>
@@ -76,96 +115,112 @@
       msg.className = "message";
 
       if (password !== confirmPassword) {
-        msg.textContent = "❌ Passwords do not match";
+        msg.textContent = "Passwords do not match";
         msg.className = "message error";
         return;
       }
 
       if (password.length < 6) {
-        msg.textContent = "❌ Password must be at least 6 characters";
+        msg.textContent = "Password must be at least 6 characters";
         msg.className = "message error";
         return;
       }
 
       submitBtn.textContent = "Creating Account...";
       submitBtn.disabled = true;
-      submitBtn.classList.add('loading');
 
       try {
         const res = await fetch(`${API_BASE}/auth/register`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ 
-            nickname, 
-            email: email.toLowerCase(), 
-            password,
-            confirmPassword // ✅ Added this so backend sees it
-          }),
+          body: JSON.stringify({ nickname, email: email.toLowerCase(), password, confirmPassword }),
         });
 
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Registration failed");
 
-        msg.textContent = "✅ Account created successfully! Redirecting...";
+        // ✅ ACCOUNT CREATED. NOW SEND OTP.
+        msg.textContent = "Account created! Sending OTP to your email...";
+        msg.className = "message";
+
+        const otpRes = await fetch(`${API_BASE}/auth/otp/send`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: email.toLowerCase() })
+        });
+
+        if (!otpRes.ok) {
+            throw new Error("Failed to send OTP. Please check your email address.");
+        }
+
+        // Hide registration fields and show OTP input
+        document.getElementById("nicknameGroup").style.display = "none";
+        document.getElementById("emailGroup").style.display = "none";
+        document.getElementById("passGroup").style.display = "none";
+        document.getElementById("confirmGroup").style.display = "none";
+        document.getElementById("submitBtn").style.display = "none";
+        
+        document.getElementById("otpSection").style.display = "block";
+        
+        msg.textContent = "OTP sent! Check your email.";
         msg.className = "message success";
 
-        setTimeout(async () => {
-          try {
-            const loginRes = await fetch(`${API_BASE}/auth/login`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ email: email.toLowerCase(), password }),
-            });
+        // Handle OTP Verification
+        document.getElementById("verifyOtpBtn").onclick = async () => {
+            const otp = document.getElementById("otpInput").value.trim();
+            if (!otp) return;
 
-            const loginData = await loginRes.json();
-            if (loginRes.ok) {
-              localStorage.setItem("token", loginData.token);
-              localStorage.setItem("userId", loginData.user._id);
-              localStorage.setItem("userEmail", loginData.user.email);
-              localStorage.setItem("nickname", loginData.user.nickname || "");
-              
-              window.location.href = "/dashboard.html";
+            msg.textContent = "Verifying...";
+            msg.className = "message";
+
+            const verifyRes = await fetch(`${API_BASE}/auth/otp/verify`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email: email.toLowerCase(), otp })
+            });
+            const verifyData = await verifyRes.json();
+            
+            if (verifyData.success) {
+                // Log them in automatically after OTP
+                const loginRes = await fetch(`${API_BASE}/auth/login`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ email: email.toLowerCase(), password }),
+                });
+
+                const loginData = await loginRes.json();
+                
+                if (loginRes.ok) {
+                    localStorage.setItem("token", loginData.token);
+                    localStorage.setItem("userId", loginData.user._id);
+                    localStorage.setItem("userEmail", loginData.user.email);
+                    localStorage.setItem("nickname", loginData.user.nickname || "");
+                    
+                    msg.textContent = "Account verified! Redirecting...";
+                    msg.className = "message success";
+
+                    setTimeout(() => {
+                        window.location.href = "/dashboard.html";
+                    }, 1000);
+                } else {
+                    throw new Error("Login failed after registration");
+                }
             } else {
-              window.location.href = "/index.html";
+                msg.textContent = verifyData.error || "Invalid OTP";
+                msg.className = "message error";
             }
-          } catch (loginErr) {
-            console.error("Auto-login failed:", loginErr);
-            window.location.href = "/index.html";
-          }
-        }, 1500);
+        };
 
       } catch (err) {
-        console.error("Registration error:", err);
-        msg.textContent = "❌ " + (err.message || "Registration failed. Try again.");
+        msg.textContent = err.message || "Registration failed. Try again.";
         msg.className = "message error";
-      } finally {
         submitBtn.textContent = "Create Account";
         submitBtn.disabled = false;
-        submitBtn.classList.remove('loading');
       }
     });
 
-    // Auto lowercase email input
     document.getElementById('regEmail').addEventListener('input', function(e) {
       this.value = this.value.toLowerCase();
-    });
-
-    // Live password match feedback
-    document.getElementById('regConfirm').addEventListener('input', function() {
-      const password = document.getElementById('regPassword').value;
-      const confirm = this.value;
-      const msg = document.getElementById('registerMessage');
-      
-      if (confirm && password !== confirm) {
-        msg.textContent = "❌ Passwords do not match";
-        msg.className = "message error";
-      } else if (confirm && password === confirm) {
-        msg.textContent = "✅ Passwords match";
-        msg.className = "message success";
-      } else {
-        msg.textContent = "";
-        msg.className = "message";
-      }
     });
   </script>
 </body>

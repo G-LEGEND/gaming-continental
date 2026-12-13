@@ -298,6 +298,13 @@
           <input type="password" id="password" class="form-input" placeholder="Enter your password" required />
         </div>
 
+        
+        <div id="otpSection" style="display: none; margin-top: 15px; background: rgba(0,0,0,0.05); padding: 15px; border-radius: 10px;">
+          <label class="form-label" for="otpInput">Enter OTP Code (Sent to Email)</label>
+          <input type="text" id="otpInput" class="form-input" placeholder="123456" maxlength="6" style="text-align: center; letter-spacing: 5px; font-size: 20px;" />
+          <button type="button" id="verifyOtpBtn" class="submit-btn" style="margin-top: 10px; background: linear-gradient(135deg, #10b981, #059669);">Verify & Login</button>
+        </div>
+
         <button type="submit" class="submit-btn" id="submitBtn">
           Sign In
         </button>
@@ -355,14 +362,70 @@
 
         if (!res.ok) throw new Error(data.error || "Login failed");
 
-        // ✅ Save token in a cookie (Lasts 7 days)
-        document.cookie = `token=${data.token}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`;
-        document.cookie = `userId=${data.user._id}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`;
+        // ✅ PASSWORD IS CORRECT. NOW SEND OTP.
+        msg.textContent = "Sending OTP to your email...";
+        msg.className = "message";
         
-        localStorage.setItem("token", data.token);
-        localStorage.setItem("userId", data.user._id);
-        localStorage.setItem("userEmail", data.user.email);
-        localStorage.setItem("nickname", data.user.nickname || "");
+        const otpRes = await fetch(`${API_BASE}/auth/otp/send`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: email })
+        });
+        
+        if (!otpRes.ok) {
+            const errData = await otpRes.json();
+            throw new Error(errData.error || "Failed to send OTP");
+        }
+
+        // Show OTP input
+        document.getElementById("otpSection").style.display = "block";
+        document.getElementById("submitBtn").style.display = "none";
+        document.getElementById("email").disabled = true;
+        document.getElementById("password").disabled = true;
+        
+        msg.textContent = "OTP sent! Check your email.";
+        msg.className = "message success";
+
+        // Handle OTP Verification
+        document.getElementById("verifyOtpBtn").onclick = async () => {
+            const otp = document.getElementById("otpInput").value.trim();
+            if (!otp) return;
+
+            msg.textContent = "Verifying...";
+            msg.className = "message";
+
+            const verifyRes = await fetch(`${API_BASE}/auth/otp/verify`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email, otp })
+            });
+            const verifyData = await verifyRes.json();
+            
+            if (verifyData.success) {
+                // ✅ Save to localStorage
+                localStorage.setItem("token", data.token);
+                localStorage.setItem("userId", data.user._id);
+                localStorage.setItem("userEmail", data.user.email);
+                localStorage.setItem("nickname", data.user.nickname || "");
+                
+                // ✅ Save to cookies ONLY after OTP is verified
+                document.cookie = `token=${data.token}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax; Secure`;
+                document.cookie = `userId=${data.user._id}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax; Secure`;
+
+                msg.textContent = "Login successful! Redirecting...";
+                msg.className = "message success";
+
+                setTimeout(() => {
+                    window.location.href = "/dashboard.html";
+                }, 1000);
+            } else {
+                msg.textContent = verifyData.error || "Invalid OTP";
+                msg.className = "message error";
+            }
+        };
+        
+        // Stop the old redirect
+        return;
 
         msg.textContent = "Login successful! Redirecting...";
         msg.className = "message success";
